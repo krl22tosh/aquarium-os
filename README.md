@@ -193,3 +193,11 @@ Dashboard frontend dependencies: install Mushroom Cards and ApexCharts Card usin
 
 ## 3.3.14 ColorCast and diagnostics
 See `docs/3.3.14_RELEASE_NOTES.md` for live ColorCast feedback, hue-stable animation, phase-limited events, and phase/rotation diagnostics.
+
+## Human–AI Collaboration & Credits
+
+Aquarium OS is developed through a human-directed collaboration between its creator and AI development tools.
+
+The project creator defines the aquarium-care goals, hardware and Home Assistant requirements, lighting behavior, safety boundaries, dashboard experience, and feature priorities. The creator reviews behavior, tests changes against the intended setup, reports problems, and decides which changes are accepted. AI tools assist with architecture, YAML and Python implementation, troubleshooting, documentation, and test development.
+
+Aquarium-related automation is designed around the creator's stated safety requirements. AI assistance does not replace human review or authorize changes to real aquarium equipment; changes are subject to the project's documented safeguards and the creator's approval.
