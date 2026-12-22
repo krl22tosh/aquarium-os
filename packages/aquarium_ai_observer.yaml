@@ -1,0 +1,98 @@
+# Native Home Assistant package: Aquarium AI Observer via configured LLM Vision provider.
+input_boolean:
+  aquarium_ai_observer_enabled:
+    name: Aquarium AI Observer Enabled
+    icon: mdi:eye-check
+    initial: true
+
+input_text:
+  aquarium_ai_observer_last_report:
+    name: Aquarium AI Observer Last Report Summary (255 chars)
+    max: 255
+    icon: mdi:text-box-check
+  aquarium_ai_observer_last_status:
+    name: Aquarium AI Observer Status
+    max: 100
+    icon: mdi:information-outline
+input_datetime:
+  aquarium_ai_observer_last_run:
+    name: Aquarium AI Observer Last Run
+    has_date: true
+    has_time: true
+
+script:
+  aquarium_ai_observer_inspect_now:
+    alias: Aquarium AI Observer — Inspect Now
+    icon: mdi:camera-eye
+    mode: single
+    sequence:
+      - condition: state
+        entity_id: input_boolean.aquarium_ai_observer_enabled
+        state: "on"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.aquarium_ai_observer_last_status
+        data:
+          value: "Inspection running"
+      - action: llmvision.image_analyzer
+        continue_on_error: true
+        data:
+          provider: 01M0KKXYENG8MWD2A7FZA1Q22R
+          model: moondream:v2
+          image_entity:
+            - camera.fishcam
+          store_in_timeline: true
+          include_filename: true
+          target_width: 1280
+          max_tokens: 2000
+          generate_title: false
+          expose_images: true
+          response_format: text
+          title_field: title
+          description_field: description
+          message: >-
+            Inspect this single still image of the aquarium. Start the response with exactly
+            one plain line: CONFIDENCE: High, CONFIDENCE: Medium, or CONFIDENCE: Low.
+            Choose High only when the subject and details are clearly visible; use Medium
+            when reflections, distance, lighting, or partial obstruction limit certainty;
+            use Low when the image is unclear. Then provide concise sections:
+            VISIBLE OBSERVATIONS; FISH ACTIVITY (only what is visibly happening);
+            PLANTS (visible appearance only); WATER/GLASS; ATTENTION (Yes or No, with
+            a visible reason). Clearly label anything uncertain as UNKNOWN. Describe
+            changes only if a comparable prior image is available. Do not diagnose disease,
+            infer water chemistry, oxygen, temperature, or fish health. Do not infer distress
+            from stillness. Never recommend changing aquarium lighting or equipment.
+        response_variable: aquarium_observer_result
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.aquarium_ai_observer_last_run
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.aquarium_ai_observer_last_status
+        data:
+          value: "Inspection finished; full image analysis is in the LLM Vision timeline"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.aquarium_ai_observer_last_report
+        data:
+          value: >-
+            {% set report = aquarium_observer_result.response_text | default('', true) | string %}
+            {% set clean = report | regex_replace('\s+', ' ') | trim %}
+            {{ (clean if clean else 'Full report is in the LLM Vision timeline.')[:255] }}
+
+automation:
+  - id: aquarium_ai_observer_hourly
+    alias: Aquarium AI Observer — Hourly Check
+    description: One camera snapshot per hour; disabled by the observer toggle.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "17"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.aquarium_ai_observer_enabled
+        state: "on"
+    actions:
+      - action: script.aquarium_ai_observer_inspect_now
