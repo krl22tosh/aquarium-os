@@ -177,6 +177,38 @@ LIGHTING_PROFILES = {
         "sunrise": (40, 25, 15, 0), "midday": (65, 45, 25, 0),
         "sunset": (40, 25, 15, 0), "moon": (1, 2, 4, 0),
     },
+    'Fluval Only': {
+        "sunrise": (40, 24, 16, 0), "midday": (75, 48, 32, 0),
+        "sunset": (40, 24, 16, 0), "moon": (1, 2, 5, 0),
+    },
+    'Glowrium Only': {
+        "sunrise": (0, 0, 0, 0), "midday": (0, 0, 0, 0),
+        "sunset": (0, 0, 0, 0), "moon": (0, 0, 0, 0),
+    },
+    'ColorCast Only': {
+        "sunrise": (0, 0, 0, 0), "midday": (0, 0, 0, 0),
+        "sunset": (0, 0, 0, 0), "moon": (0, 0, 0, 0),
+    },
+    'Fluval + Glowrium': {
+        "sunrise": (38, 22, 16, 0), "midday": (72, 46, 32, 0),
+        "sunset": (38, 22, 16, 0), "moon": (1, 2, 5, 0),
+    },
+    'Fluval + ColorCast': {
+        "sunrise": (38, 22, 16, 0), "midday": (72, 46, 32, 0),
+        "sunset": (38, 22, 16, 0), "moon": (1, 2, 5, 0),
+    },
+    'Glowrium + ColorCast': {
+        "sunrise": (0, 0, 0, 0), "midday": (0, 0, 0, 0),
+        "sunset": (0, 0, 0, 0), "moon": (0, 0, 0, 0),
+    },
+    'All Three Lights': {
+        "sunrise": (40, 24, 18, 0), "midday": (76, 50, 36, 0),
+        "sunset": (40, 24, 18, 0), "moon": (1, 2, 5, 0),
+    },
+    'All Three (Cinema Rim)': {
+        "sunrise": (26, 16, 14, 0), "midday": (48, 32, 26, 0),
+        "sunset": (26, 16, 14, 0), "moon": (0, 1, 3, 0),
+    },
 }
 
 WEATHER_OPTIONS = ["Local cycle", "Clear", "Sunny", "Partly cloudy", "Cloudy", "Overcast", "Light Rain", "Rain", "Heavy Rain", "Drizzle", "Rain Shower", "Tropical Rain", "Storm", "Thunderstorm", "Passing Storm", "Fog", "Mist", "Haze", "Wind", "Gusty Wind", "Snow", "Blizzard", "Ice Storm", "Arctic", "Heatwave", "Drought", "Monsoon", "Rainbow", "Clearing Skies", "Weather Transition", "Random Weather"]
@@ -187,7 +219,9 @@ MOONLIGHT_OPTIONS = [
     "Cyan glow", "Magenta dream", "Aurora green", "Ultraviolet",
     "New Moon", "Crescent Moon", "Quarter Moon", "Gibbous Moon", "Full Moon",
     "Supermoon", "Blue Moon", "Blood Moon", "Silver Moon", "Arctic Moon",
-    "Tropical Moon", "Deep Ocean Moon", "Starlight", "Aurora", "Cosmic Glow", "Abyssal Night", "Off",
+    "Tropical Moon", "Deep Ocean Moon", "Starlight", "Aurora", "Cosmic Glow", "Abyssal Night",
+    "Cave Shaft", "Moonbeam Shaft", "Cenote Beam", "Bioluminescent Tide",
+    "Coral Ghost", "Lunar Eclipse", "Volcanic Vent", "Midnight Lagoon", "Off",
 ]
 
 # Weather-to-moonlight palette: changing Weather applies a compatible night palette.
@@ -227,6 +261,9 @@ MOONLIGHT_INTENSITY = {
     "Silver Moon": 0.18, "Blue Moon": 0.18, "Blood Moon": 0.16,
     "Arctic Moon": 0.16, "Tropical Moon": 0.14, "Aurora": 0.14,
     "Cosmic Glow": 0.12, "Supermoon": 0.26, "Natural silver": 0.10,
+    "Cave Shaft": 0.12, "Moonbeam Shaft": 0.13, "Cenote Beam": 0.12,
+    "Bioluminescent Tide": 0.14, "Coral Ghost": 0.11, "Lunar Eclipse": 0.08,
+    "Volcanic Vent": 0.10, "Midnight Lagoon": 0.11,
 }
 
 MOONLIGHT_RGB = {
@@ -243,22 +280,26 @@ MOONLIGHT_RGB = {
     "Blue Moon": (55, 105, 255), "Blood Moon": (190, 35, 30), "Silver Moon": (175, 195, 220),
     "Arctic Moon": (100, 175, 255), "Tropical Moon": (0, 190, 180), "Deep Ocean Moon": (25, 65, 155),
     "Starlight": (95, 110, 165), "Aurora": (45, 255, 105), "Cosmic Glow": (120, 45, 220), "Abyssal Night": (20, 30, 85),
+    "Cave Shaft": (115, 195, 225), "Moonbeam Shaft": (155, 205, 255),
+    "Cenote Beam": (35, 220, 195), "Bioluminescent Tide": (0, 200, 255),
+    "Coral Ghost": (165, 55, 255), "Lunar Eclipse": (155, 35, 45),
+    "Volcanic Vent": (255, 75, 20), "Midnight Lagoon": (15, 125, 195),
 }
 
 # World recipes: Fluval multipliers; Glowrium W, B, C, R, V, UVA percentages;
 # ColorCast RGB and normal accent intensity. UVA is deliberately conservative.
 WORLD_LIGHTING = {
-    "Amazon Blackwater": {"fluval": (.82, 1.18, .62, .08), "glowrium": (32, 18, 8, 22, 4, 0), "colorcast": (255, 112, 42), "accent": 58},
-    "Tropical Reef": {"fluval": (1.08, .72, 1.28, .48), "glowrium": (58, 82, 48, 8, 38, 8), "colorcast": (20, 145, 255), "accent": 78},
+    "Amazon Blackwater": {"fluval": (.68, 1.38, .52, .05), "glowrium": (18, 10, 6, 56, 8, 0), "colorcast": (255, 112, 42), "accent": 65},
+    "Tropical Reef": {"fluval": (.88, .55, 1.32, .85), "glowrium": (32, 88, 68, 12, 52, 10), "colorcast": (20, 145, 255), "accent": 82},
     "Yucatan Cenote": {"fluval": (.92, .72, 1.18, .62), "glowrium": (26, 34, 42, 2, 22, 0), "colorcast": (35, 205, 190), "accent": 68},
-    "Jungle Stream": {"fluval": (.96, .82, 1.32, .18), "glowrium": (30, 18, 34, 3, 8, 0), "colorcast": (55, 190, 92), "accent": 65},
+    "Jungle Stream": {"fluval": (.82, .65, 1.45, .15), "glowrium": (18, 18, 58, 8, 12, 0), "colorcast": (55, 190, 92), "accent": 70},
     "African Rift Lake": {"fluval": (1.12, .88, 1.08, .42), "glowrium": (44, 66, 28, 4, 20, 2), "colorcast": (40, 155, 235), "accent": 72},
     "Temperate Creek": {"fluval": (1.02, 1.08, .92, .26), "glowrium": (38, 32, 16, 8, 10, 0), "colorcast": (150, 205, 125), "accent": 60},
-    "Norwegian Fjord": {"fluval": (.88, .62, .92, 1.12), "glowrium": (28, 76, 28, 0, 30, 5), "colorcast": (75, 135, 255), "accent": 72},
-    "Antarctic Coast": {"fluval": (.78, .52, .82, 1.35), "glowrium": (18, 88, 18, 0, 42, 8), "colorcast": (125, 190, 255), "accent": 76},
+    "Norwegian Fjord": {"fluval": (.72, .40, .88, 1.35), "glowrium": (16, 86, 46, 0, 42, 8), "colorcast": (75, 135, 255), "accent": 76},
+    "Antarctic Coast": {"fluval": (.62, .30, .78, 1.48), "glowrium": (10, 92, 38, 0, 54, 10), "colorcast": (125, 190, 255), "accent": 80},
     "Caribbean Lagoon": {"fluval": (1.02, .75, 1.2, .75), "glowrium": (35, 68, 70, 3, 18, 0), "colorcast": (0, 220, 210), "accent": 78},
     "Great Barrier Reef": {"fluval": (1.05, .7, 1.25, .55), "glowrium": (52, 78, 60, 10, 48, 8), "colorcast": (0, 165, 255), "accent": 82},
-    "Red Sea": {"fluval": (1.0, .82, 1.05, .7), "glowrium": (45, 70, 42, 18, 35, 4), "colorcast": (255, 72, 48), "accent": 74},
+    "Red Sea": {"fluval": (.85, 1.32, .78, .52), "glowrium": (24, 54, 34, 62, 42, 6), "colorcast": (255, 72, 48), "accent": 80},
     "Kelp Forest": {"fluval": (.9, .82, 1.35, .3), "glowrium": (30, 28, 45, 4, 12, 0), "colorcast": (95, 185, 65), "accent": 68},
     "Bioluminescent Bay": {"fluval": (.65, .6, 1.0, 1.25), "glowrium": (8, 55, 78, 0, 42, 5), "colorcast": (0, 120, 255), "accent": 88},
     "Cherry Blossom Lake": {"fluval": (1.0, 1.12, .92, .35), "glowrium": (42, 28, 18, 35, 20, 0), "colorcast": (255, 125, 185), "accent": 70},
@@ -284,6 +325,25 @@ WORLD_LIGHTING = {
     "Solar Flare": {"fluval": (1.15, 1.3, .62, .05), "glowrium": (42, 10, 0, 75, 0, 0), "colorcast": (255, 125, 0), "accent": 92},
     "Cosmic Rainbow": {"fluval": (1.0, 1.0, 1.0, 1.0), "glowrium": (42, 48, 42, 42, 48, 2), "colorcast": (255, 0, 255), "accent": 95},
     "Crystal Cavern": {"fluval": (.92, .72, 1.05, 1.08), "glowrium": (24, 58, 42, 2, 38, 0), "colorcast": (120, 210, 255), "accent": 68},
+
+    "Deep Ocean": {"fluval": (.35, .15, .65, 1.45), "glowrium": (4, 88, 72, 0, 58, 8), "colorcast": (10, 65, 220), "accent": 82},
+    "Exoplanet Ocean": {"fluval": (.45, .35, 1.25, 1.30), "glowrium": (6, 48, 88, 12, 72, 14), "colorcast": (0, 215, 175), "accent": 86},
+    "Woodland Pond": {"fluval": (.85, .95, 1.38, .12), "glowrium": (24, 14, 42, 18, 8, 0), "colorcast": (65, 185, 75), "accent": 68},
+    "Mountain Stream": {"fluval": (1.05, .72, 1.15, .92), "glowrium": (32, 62, 68, 4, 22, 0), "colorcast": (70, 200, 255), "accent": 74},
+    "Misty Jungle": {"fluval": (.75, .85, 1.42, .18), "glowrium": (18, 22, 54, 10, 14, 0), "colorcast": (45, 205, 105), "accent": 72},
+    "Coral Garden": {"fluval": (.95, 1.28, .85, .75), "glowrium": (28, 64, 52, 54, 48, 8), "colorcast": (255, 110, 130), "accent": 82},
+    "Lagoon": {"fluval": (.92, .55, 1.25, .95), "glowrium": (22, 68, 84, 0, 26, 2), "colorcast": (0, 230, 215), "accent": 80},
+    "Dragon Lagoon": {"fluval": (.55, 1.45, .35, .25), "glowrium": (6, 14, 8, 82, 42, 6), "colorcast": (255, 35, 25), "accent": 88},
+    "Mermaid Kingdom": {"fluval": (.82, .65, 1.15, 1.15), "glowrium": (18, 72, 82, 18, 56, 6), "colorcast": (40, 225, 235), "accent": 84},
+    "Europa": {"fluval": (.72, .35, .85, 1.42), "glowrium": (16, 84, 68, 0, 48, 10), "colorcast": (125, 215, 255), "accent": 80},
+    "Titan": {"fluval": (.78, 1.38, .68, .08), "glowrium": (18, 12, 8, 68, 18, 0), "colorcast": (255, 145, 35), "accent": 82},
+    "Nebula Sea": {"fluval": (.52, .85, .55, 1.35), "glowrium": (6, 58, 38, 36, 84, 12), "colorcast": (175, 55, 255), "accent": 90},
+    "Emerald Sanctuary": {"fluval": (.78, .55, 1.45, .35), "glowrium": (16, 28, 74, 4, 18, 0), "colorcast": (15, 215, 110), "accent": 78},
+    "Flooded Forest": {"fluval": (.80, .92, 1.32, .22), "glowrium": (20, 24, 52, 16, 12, 0), "colorcast": (60, 195, 130), "accent": 72},
+    "Abyssal Trench": {"fluval": (.28, .12, .45, 1.48), "glowrium": (2, 86, 48, 0, 68, 12), "colorcast": (15, 35, 195), "accent": 84},
+    "Twilight Zone": {"fluval": (.48, .55, .62, 1.32), "glowrium": (6, 68, 44, 14, 76, 10), "colorcast": (110, 55, 235), "accent": 82},
+    "Ocean of Glass": {"fluval": (.95, .95, 1.15, 1.15), "glowrium": (24, 68, 68, 34, 62, 6), "colorcast": (185, 130, 255), "accent": 88},
+
 }
 
 # Freshwater deliberately disables Glowrium; planted mode enables it.
@@ -314,6 +374,14 @@ GLOWRIUM_PROFILE_INTENSITY = {
     'Acclimation': 0,
     'Observation': 15,
     'Custom': 45,
+    'Fluval Only': 0,
+    'Glowrium Only': 85,
+    'ColorCast Only': 0,
+    'Fluval + Glowrium': 70,
+    'Fluval + ColorCast': 0,
+    'Glowrium + ColorCast': 80,
+    'All Three Lights': 75,
+    'All Three (Cinema Rim)': 45,
 }
 
 # Aquarium Lighting 3.0 creative layer. These controls modify the active world;
@@ -353,13 +421,14 @@ SPECTRUM_PRESETS = {
 MOOD_INTENSITY = {"Natural": 1.0, "Relax": .55, "Dramatic": .9, "Dream": .72, "Nature": .9, "Focus": .8, "Night": .22, "Romantic": .48, "Energetic": 1.0, "Deep Ocean": .42, "Tropical": .95, "Sci-Fi": .85, "Meditative": .35, "Aquarium Gallery": .8}
 DIRECTOR_INTENSITY = {"Natural": 1.0, "Cinematic": .82, "Vibrant": 1.0, "Dream": .72, "Dark": .35, "Alien": .8, "Relaxing": .48, "Focus": .72, "Custom": 1.0}
 
-SCENE_OPTIONS = ['Amazon Blackwater', 'Abyssal Dream', 'Alien Horizon', 'Tropical Paradise', 'Frozen Planet', 'Woodland Dawn', 'Mossy Creek', 'Rainforest Canopy', 'Coral Sunrise', 'Blue Lagoon', 'Midnight Reef', 'Crystal Waters', 'Dragon Lair', 'Mermaid Garden', 'Europa Ice', 'Titan Haze', 'Nebula Drift', 'Starfield', 'Rainbow Ocean', 'Electric Blue', 'Ultraviolet Garden', 'Neon Lagoon', 'Golden Water', 'Emerald Dream', 'Pink Nebula']
+SCENE_OPTIONS = ['Amazon Blackwater', 'Abyssal Dream', 'Alien Horizon', 'Tropical Paradise', 'Frozen Planet', 'Woodland Dawn', 'Mossy Creek', 'Rainforest Canopy', 'Coral Sunrise', 'Blue Lagoon', 'Midnight Reef', 'Crystal Waters', 'Dragon Lair', 'Mermaid Garden', 'Europa Ice', 'Titan Haze', 'Nebula Drift', 'Starfield', 'Rainbow Ocean', 'Electric Blue', 'Ultraviolet Garden', 'Neon Lagoon', 'Golden Water', 'Emerald Dream', 'Pink Nebula', 'Cave Shaft', 'Bioluminescent Tide', 'Volcanic Vent']
 DAY_PROGRAM_OPTIONS = [
     "Amazon Blackwater", "Abyssal Dream", "Alien Horizon", "Tropical Paradise",
     "Frozen Planet", "Woodland Dawn", "Mossy Creek", "Rainforest Canopy",
     "Coral Sunrise", "Blue Lagoon", "Midnight Reef", "Crystal Waters",
     "Dragon Lair", "Mermaid Garden", "Europa Ice", "Titan Haze",
     "Nebula Drift", "Starfield", "Rainbow Ocean", "Electric Blue",
+    "Cave Shaft", "Bioluminescent Tide", "Volcanic Vent",
 ]
 
 SCENE_PRESETS = {'Amazon Blackwater': {'world': 'Amazon Blackwater', 'weather': 'Rain', 'atmosphere': 'Jungle Mist', 'mood': 'Mysterious', 'spectrum_preset': 'Amber Tannin'}, 'Abyssal Dream': {'world': 'Deep Ocean', 'weather': 'Clear', 'atmosphere': 'Ethereal', 'mood': 'Dream', 'spectrum_preset': 'Deep Ocean'}, 'Alien Horizon': {'world': 'Exoplanet Ocean', 'weather': 'Clear', 'atmosphere': 'Alien Atmosphere', 'mood': 'Sci-Fi', 'spectrum_preset': 'Alien'}, 'Tropical Paradise': {'world': 'Tropical Reef', 'weather': 'Clear', 'atmosphere': 'Clear Air', 'mood': 'Relax', 'spectrum_preset': 'Tropical Turquoise'}, 'Frozen Planet': {'world': 'Antarctic Coast', 'weather': 'Cloudy', 'atmosphere': 'Arctic Haze', 'mood': 'Serene', 'spectrum_preset': 'Arctic Glow'}, 'Woodland Dawn': {'world': 'Woodland Pond', 'weather': 'Clear', 'atmosphere': 'God Rays', 'mood': 'Wonder', 'spectrum_preset': 'Forest Green'}, 'Mossy Creek': {'world': 'Mountain Stream', 'weather': 'Clear', 'atmosphere': 'Soft Diffusion', 'mood': 'Peaceful', 'spectrum_preset': 'Emerald'}, 'Rainforest Canopy': {'world': 'Misty Jungle', 'weather': 'Rain', 'atmosphere': 'Jungle Mist', 'mood': 'Nature', 'spectrum_preset': 'Amazon Green'}, 'Coral Sunrise': {'world': 'Coral Garden', 'weather': 'Clear', 'atmosphere': 'Golden Hour', 'mood': 'Wonder', 'spectrum_preset': 'Sunrise'}, 'Blue Lagoon': {'world': 'Lagoon', 'weather': 'Clear', 'atmosphere': 'Volumetric Rays', 'mood': 'Relaxing', 'spectrum_preset': 'Tropical Turquoise'}, 'Midnight Reef': {'world': 'Tropical Reef', 'weather': 'Cloudy', 'atmosphere': 'Twilight', 'mood': 'Midnight Calm', 'spectrum_preset': 'Deep Ocean'}, 'Crystal Waters': {'world': 'Crystal Cavern', 'weather': 'Clear', 'atmosphere': 'Ethereal', 'mood': 'Enchanted', 'spectrum_preset': 'Ice Blue'}, 'Dragon Lair': {'world': 'Dragon Lagoon', 'weather': 'Clear', 'atmosphere': 'Dramatic Contrast', 'mood': 'Epic', 'spectrum_preset': 'Crimson'}, 'Mermaid Garden': {'world': 'Mermaid Kingdom', 'weather': 'Clear', 'atmosphere': 'Underwater Caustics', 'mood': 'Dreamy', 'spectrum_preset': 'Turquoise'}, 'Europa Ice': {'world': 'Europa', 'weather': 'Clear', 'atmosphere': 'Arctic Haze', 'mood': 'Sci-Fi', 'spectrum_preset': 'Ice Blue'}, 'Titan Haze': {'world': 'Titan', 'weather': 'Cloudy', 'atmosphere': 'Alien Atmosphere', 'mood': 'Alien', 'spectrum_preset': 'Amber Tannin'}, 'Nebula Drift': {'world': 'Nebula Sea', 'weather': 'Clear', 'atmosphere': 'Celestial', 'mood': 'Dream', 'spectrum_preset': 'Nebula'}, 'Starfield': {'world': 'Deep Space', 'weather': 'Clear', 'atmosphere': 'Deep Shadow', 'mood': 'Midnight Calm', 'spectrum_preset': 'Cosmic'}, 'Rainbow Ocean': {'world': 'Cosmic Rainbow', 'weather': 'Clear', 'atmosphere': 'Cinematic', 'mood': 'Vibrant', 'spectrum_preset': 'Rainbow'}, 'Electric Blue': {'world': 'Pulsar', 'weather': 'Clear', 'atmosphere': 'Alien Atmosphere', 'mood': 'Futuristic', 'spectrum_preset': 'Electric'}, 'Ultraviolet Garden': {'world': 'Bioluminescent Bay', 'weather': 'Clear', 'atmosphere': 'Celestial', 'mood': 'Mysterious', 'spectrum_preset': 'Ultraviolet'}, 'Neon Lagoon': {'world': 'Neon City', 'weather': 'Clear', 'atmosphere': 'Cinematic', 'mood': 'Futuristic', 'spectrum_preset': 'Neon'}, 'Golden Water': {'world': 'Desert Oasis', 'weather': 'Clear', 'atmosphere': 'Golden Hour', 'mood': 'Warm', 'spectrum_preset': 'Solar Gold'}, 'Emerald Dream': {'world': 'Emerald Sanctuary', 'weather': 'Clear', 'atmosphere': 'Dreamlike', 'mood': 'Enchanted', 'spectrum_preset': 'Emerald'}, 'Pink Nebula': {'world': 'Orion Nebula', 'weather': 'Clear', 'atmosphere': 'Celestial', 'mood': 'Dreamy', 'spectrum_preset': 'Rose Twilight'}}
@@ -383,6 +452,7 @@ ANIMATION_OPTIONS = [
     "Color Drift", "Spectrum Sweep", "Rolling Gradient", "Color Morph", "Prism Rotation",
     "Breathing Glow", "Soft Pulse", "Deep Glow", "Aurora Flow", "Bioluminescent Wave",
     "Starlight Twinkle", "Cosmic Drift", "Firefly Glow", "Mist Drift", "Sunlight Breakthrough",
+    "Cave Shimmer", "Tidal Surge",
 ]
 
 # Additional coordinated experiences. Scene presets set creative layers and motion;
@@ -409,12 +479,15 @@ SCENE_PRESETS.update({
     "Lava & Ice": {"world": "Volcanic Lava Tube", "weather": "Clear", "atmosphere": "Dramatic Contrast", "mood": "Epic", "spectrum_preset": "Crimson", "animation": "Color Drift", "motion_mode": "Cinematic"},
     "Moonlit Ice": {"world": "Europa", "weather": "Clear", "atmosphere": "Arctic Haze", "mood": "Midnight Calm", "spectrum_preset": "Ice Blue", "animation": "Starlight Twinkle", "motion_mode": "Subtle"},
     "Titan Sunset": {"world": "Titan", "weather": "Haze", "atmosphere": "Alien Atmosphere", "mood": "Mysterious", "spectrum_preset": "Amber Tannin", "animation": "Rolling Gradient", "motion_mode": "Natural"},
+    "Cave Shaft": {"world": "Crystal Cavern", "weather": "Clear", "atmosphere": "Deep Shadow", "mood": "Mysterious", "spectrum_preset": "Ice Blue", "animation": "Cave Shimmer", "motion_mode": "Natural"},
+    "Bioluminescent Tide": {"world": "Bioluminescent Bay", "weather": "Clear", "atmosphere": "Aurora Atmosphere", "mood": "Deep Ocean", "spectrum_preset": "Bioluminescence", "animation": "Bioluminescent Wave", "motion_mode": "Cinematic"},
+    "Volcanic Vent": {"world": "Red Sea", "weather": "Heatwave", "atmosphere": "Dramatic Contrast", "mood": "Epic", "spectrum_preset": "Firelight", "animation": "Deep Glow", "motion_mode": "Cinematic"},
 })
 SCENE_OPTIONS.extend([name for name in SCENE_PRESETS if name not in SCENE_OPTIONS])
 
 # Give the original scenes a coordinated motion recipe as well.
 _SCENE_MOTION_DEFAULTS = {
-    "Amazon Blackwater": ("Water Shimmer", "Natural"), "Abyssal Dream": ("Bioluminescent Wave", "Cinematic"),
+    "Amazon Blackwater": ("Water Shimmer", "Natural"), "Abyssal Dream": ("Deep Glow", "Subtle"),
     "Alien Horizon": ("Color Morph", "Cinematic"), "Tropical Paradise": ("Caustic Ripple", "Natural"),
     "Frozen Planet": ("Mist Drift", "Subtle"), "Woodland Dawn": ("Sunlight Breakthrough", "Natural"),
     "Mossy Creek": ("Current Drift", "Natural"), "Rainforest Canopy": ("Water Shimmer", "Natural"),
@@ -427,6 +500,7 @@ _SCENE_MOTION_DEFAULTS = {
     "Ultraviolet Garden": ("Bioluminescent Wave", "Cinematic"), "Neon Lagoon": ("Color Morph", "Dynamic"),
     "Golden Water": ("Color Drift", "Natural"), "Emerald Dream": ("Breathing Glow", "Natural"),
     "Pink Nebula": ("Rolling Gradient", "Cinematic"),
+    "Cave Shaft": ("Cave Shimmer", "Natural"), "Bioluminescent Tide": ("Bioluminescent Wave", "Cinematic"), "Volcanic Vent": ("Deep Glow", "Cinematic"),
 }
 for _scene, (_animation, _mode) in _SCENE_MOTION_DEFAULTS.items():
     SCENE_PRESETS[_scene].setdefault("animation", _animation)
