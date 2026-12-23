@@ -53,8 +53,10 @@ class TankSettingNumber(NumberEntity):
             await self.controller.async_set_director_value(self.key, value)
         elif self.key == "transition": await self.controller.async_set_transition(value)
         elif self.key in ("dawn_ramp", "sunrise_to_midday", "midday_to_sunset", "sunset_to_moon"):
-            setattr(self.controller, {"dawn_ramp":"dawn_ramp_minutes", "sunrise_to_midday":"sunrise_to_midday_minutes", "midday_to_sunset":"midday_to_sunset_minutes", "sunset_to_moon":"sunset_to_moon_minutes"}[self.key], max(10, min(240, int(value))))
+            setattr(self.controller, {"dawn_ramp":"dawn_ramp_minutes", "sunrise_to_midday":"sunrise_to_midday_minutes", "midday_to_sunset":"midday_to_sunset_minutes", "sunset_to_moon":"sunset_to_moon_minutes"}[self.key], max(10, min(180 if self.key == "dawn_ramp" else 240, int(value))))
             await self.controller._save(); await self.controller.async_update(force=True)
+        elif self.key == "moon_fade":
+            await self.controller.async_set_offset("moon_fade", value)
         else: await self.controller.async_set_offset(self.key, value)
 
 async def async_setup_entry(hass, entry, async_add_entities):
