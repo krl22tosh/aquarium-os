@@ -116,6 +116,14 @@ class TankController:
         self.motion_speed = 50
         self._motion_unsub = None
         self._motion_tick = 0
+        self._colorcast_base_brightness = None
+        self._last_motion_sent_brightness = None
+        self._last_motion_sent_at = None
+        self._last_glowrium_motion_at = None
+        self._last_glowrium_motion_levels = {}
+        self._cloud_dip_until = None
+        self._last_presence_shimmer_at = None
+        self._post_storm_glow_until = None
         self._startup_task = None
         self._startup_recovery_complete = False
 
@@ -180,7 +188,7 @@ class TankController:
         # Startup recovery runs in the background so this config entry never blocks
         # Home Assistant while BLE/Wi-Fi fixtures are connecting.
         self._unsub = async_track_time_interval(self.hass, self._tick, timedelta(minutes=1))
-        self._motion_unsub = async_track_time_interval(self.hass, self._motion_update, timedelta(seconds=30))
+        self._motion_unsub = async_track_time_interval(self.hass, self._motion_update, timedelta(seconds=10))
         self._startup_task = self.hass.async_create_task(self._async_startup_recovery())
         await self._notify_central("Aquarium Lighting Online", f"Tank lighting controller started. Waiting for lighting fixtures. Profile: {self.profile}. World: {self.world}.", "normal")
         if self.random_storms and self.schedule_enabled:
@@ -597,6 +605,7 @@ class TankController:
         self._cancel_flash_timers()
         self.storm_until = None
         self.storm_is_random = False
+        self._post_storm_glow_until = dt_util.now() + timedelta(seconds=35)
         colorcast = self.cfg.get("colorcast")
         if self._entity_exists(colorcast):
             await self.hass.services.async_call("light", "turn_off", {"entity_id": colorcast}, blocking=True)
@@ -903,7 +912,7 @@ class TankController:
         elif key == "sunset":
             self.sunset_offset = value
         elif key == "moon_fade":
-            self.moon_fade_minutes = max(5, min(180, value))
+            self.moon_fade_minutes = max(5, min(180, int(minutes)))
         await self._save()
         await self.async_update(force=True)
 
@@ -953,12 +962,13 @@ class TankController:
         if state is None or state.state in ("unknown", "unavailable"):
             _LOGGER.debug("Glowrium channel %s is not ready; output will be retried", entity_id)
             return False
+        tr = 4 if getattr(self, "_pending_world_apply", False) else 60
         try:
             if brightness <= 0:
-                await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id, "transition": 60}, blocking=True)
+                await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id, "transition": tr}, blocking=True)
             else:
                 await self.hass.services.async_call("light", "turn_on", {
-                    "entity_id": entity_id, "brightness_pct": brightness, "transition": 60,
+                    "entity_id": entity_id, "brightness_pct": brightness, "transition": tr,
                 }, blocking=True)
             return True
         except Exception as err:
@@ -979,8 +989,24 @@ class TankController:
             "Midday": (1.00, 1.00, 1.00, 1.00, 1.00, 0.35),
             "Sunset": (0.28, 1.55, 0.72, 0.30, 0.62, 0.08),
         }.get(self.phase, (1.0, 1.0, 1.0, 1.0, 1.0, 0.0))
-        for key, level, tint in zip(channels, world_levels, phase_shape):
-            await self._set_light_level(self.cfg.get(key), max(0, min(100, round(level * scale * tint))))
+        # Dynamic 6-channel spectral shaping driven by Atmosphere and Mood.
+        ch_bias = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  # white, blue, cyan, red, violet, uva
+        if self.atmosphere in ("Golden Hour", "Candlelit") or self.mood in ("Warm", "Cozy", "Romantic"):
+            ch_bias = [1.05, 0.78, 0.82, 1.38, 0.85, 0.75]
+        elif self.atmosphere in ("Aurora Atmosphere", "Alien Atmosphere", "Celestial") or self.mood in ("Alien", "Sci-Fi", "Futuristic"):
+            ch_bias = [0.72, 1.15, 1.38, 0.80, 1.42, 1.25]
+        elif self.atmosphere in ("Deep Shadow", "Depth Shift", "Twilight") or self.mood in ("Deep Ocean", "Midnight Calm", "Dark", "Mysterious"):
+            ch_bias = [0.68, 1.32, 1.12, 0.65, 1.24, 1.10]
+        elif self.atmosphere in ("God Rays", "Sun Breaks", "Volumetric Rays", "Caustics"):
+            ch_bias = [1.18, 1.05, 1.22, 0.95, 1.00, 1.00]
+        elif self.mood in ("Vibrant", "Playful", "Energetic") or self.director in ("Vibrant", "Color Artist"):
+            ch_bias = [0.95, 1.12, 1.24, 1.24, 1.22, 1.10]
+        base_levels = {}
+        for key, level, tint, bias in zip(channels, world_levels, phase_shape, ch_bias):
+            pct = max(0, min(100, round(level * scale * tint * bias)))
+            base_levels[key] = pct
+            await self._set_light_level(self.cfg.get(key), pct)
+        self._glowrium_base_levels = base_levels
 
     async def _glowrium_day_output(self, now, sunrise, sunset):
         """Apply a phase-specific world spectrum with independent dawn/dusk timing."""
@@ -1008,6 +1034,16 @@ class TankController:
         """Keep ColorCast visibly tied to the world, including at night."""
         entity_id = self.cfg.get("colorcast")
         if not self._entity_exists(entity_id) or storm:
+            return
+        if self.profile in ("Fluval Only", "Glowrium Only", "Fluval + Glowrium"):
+            signature = (self.profile, "colorcast-disabled")
+            self._colorcast_target_rgb = None
+            self._colorcast_base_brightness = 0
+            self._colorcast_target_brightness = 0
+            self._colorcast_output_owner = f"{self.profile} (ColorCast off)"
+            if signature != self._last_colorcast_signature:
+                await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+                self._last_colorcast_signature = signature
             return
         if self._in_blackout(now, sunrise, sunset):
             signature = (self.world, "blackout")
@@ -1059,9 +1095,28 @@ class TankController:
             color = tuple(max(0, min(255, round(gray + (v - gray) * sat))) for v in (r, g, b))
             if self.phase == "Sunset":
                 color = (min(255, round(color[0] * 1.18)), round(color[1] * .72), round(color[2] * .42))
+            # Palette-locked micro-hue drift for color/aurora animations (RGB-only safe for Tuya ColorCast).
+            if self.motion_mode != "Off" and self.animation in (
+                "Color Drift", "Rolling Gradient", "Color Morph", "Prism Rotation",
+                "Spectrum Sweep", "Aurora Flow", "Bioluminescent Wave"
+            ):
+                drift = (math.sin(now.timestamp() / 90.0) + 1.0) / 2.0
+                cr, cg, cb = color
+                # Shift gently toward a harmonious reef/horizon secondary tone without leaving the palette.
+                alt = (max(0, min(255, round(cr * 0.85 + cb * 0.22))),
+                       max(0, min(255, round(cg * 0.90 + cr * 0.14))),
+                       max(0, min(255, round(cb * 0.88 + cg * 0.20))))
+                mix = 0.28 * drift
+                color = (round(cr + (alt[0] - cr) * mix), round(cg + (alt[1] - cg) * mix), round(cb + (alt[2] - cb) * mix))
+            if self._post_storm_glow_until and now < self._post_storm_glow_until:
+                # Brief warm post-storm clearing glow before settling back into the World palette.
+                color = (min(255, round(color[0] * 0.65 + 255 * 0.35)),
+                         min(255, round(color[1] * 0.65 + 185 * 0.35)),
+                         min(255, round(color[2] * 0.65 + 95 * 0.35)))
             brightness = 0 if phase_level <= 0 else max(1, min(100, round(world["accent"] * phase_level * self.global_intensity / 100 * MOOD_INTENSITY.get(self.mood, 1.0) * DIRECTOR_INTENSITY.get(self.director, 1.0) * atmosphere_scale * self.atmosphere_intensity / 100)))
         if brightness <= 0:
             self._colorcast_target_rgb = None
+            self._colorcast_base_brightness = 0
             self._colorcast_target_brightness = 0
             self._colorcast_output_owner = "Day Program fade to blackout"
             await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
@@ -1069,6 +1124,7 @@ class TankController:
             return
         signature = (self.world, tuple(color), brightness, self.phase, self.moonlight)
         self._colorcast_target_rgb = tuple(color)
+        self._colorcast_base_brightness = brightness
         self._colorcast_target_brightness = brightness
         self._colorcast_output_owner = "Day Program"
         if signature == self._last_colorcast_signature:
@@ -1116,16 +1172,38 @@ class TankController:
             await self._glowrium_output_off()
             return
         red, green, blue = rgb
-        # Convert the chosen hue into conservative per-emitter levels. UVA stays off.
-        channel_levels = {
-            "glowrium_white": round(min(red, green, blue) / 255 * 8),
-            "glowrium_blue": round(blue / 255 * 22),
-            "glowrium_cyan": round(min(green, blue) / 255 * 18),
-            "glowrium_red": round(red / 255 * 18),
-            "glowrium_violet": round(min(red, blue) / 255 * 18),
-            "glowrium_uva": 0,
+        custom_moon_recipes = {
+            "Cave Shaft": {"glowrium_white": 12, "glowrium_blue": 8, "glowrium_cyan": 16, "glowrium_red": 0, "glowrium_violet": 6, "glowrium_uva": 0},
+            "Moonbeam Shaft": {"glowrium_white": 14, "glowrium_blue": 14, "glowrium_cyan": 12, "glowrium_red": 0, "glowrium_violet": 4, "glowrium_uva": 0},
+            "Cenote Beam": {"glowrium_white": 6, "glowrium_blue": 12, "glowrium_cyan": 22, "glowrium_red": 0, "glowrium_violet": 4, "glowrium_uva": 0},
+            "Bioluminescent Tide": {"glowrium_white": 2, "glowrium_blue": 18, "glowrium_cyan": 24, "glowrium_red": 0, "glowrium_violet": 10, "glowrium_uva": 2},
+            "Coral Ghost": {"glowrium_white": 1, "glowrium_blue": 12, "glowrium_cyan": 6, "glowrium_red": 0, "glowrium_violet": 20, "glowrium_uva": 8},
+            "Lunar Eclipse": {"glowrium_white": 1, "glowrium_blue": 4, "glowrium_cyan": 2, "glowrium_red": 16, "glowrium_violet": 8, "glowrium_uva": 0},
+            "Volcanic Vent": {"glowrium_white": 0, "glowrium_blue": 2, "glowrium_cyan": 0, "glowrium_red": 18, "glowrium_violet": 6, "glowrium_uva": 0},
+            "Midnight Lagoon": {"glowrium_white": 3, "glowrium_blue": 16, "glowrium_cyan": 18, "glowrium_red": 0, "glowrium_violet": 5, "glowrium_uva": 0},
         }
+        if self.moonlight in custom_moon_recipes:
+            channel_levels = custom_moon_recipes[self.moonlight]
+        else:
+            # Convert the chosen hue into conservative per-emitter levels. UVA stays off.
+            channel_levels = {
+                "glowrium_white": round(min(red, green, blue) / 255 * 8),
+                "glowrium_blue": round(blue / 255 * 22),
+                "glowrium_cyan": round(min(green, blue) / 255 * 18),
+                "glowrium_red": round(red / 255 * 18),
+                "glowrium_violet": round(min(red, blue) / 255 * 18),
+                "glowrium_uva": 0,
+            }
         lunar_scale = MOONLIGHT_INTENSITY.get(self.moonlight, 0.10)
+        moon_state = self.hass.states.get("sensor.moon_astro_calendar_event")
+        if moon_state and moon_state.state not in ("unknown", "unavailable", "none", ""):
+            ms = moon_state.state.lower()
+            if "full" in ms:
+                lunar_scale *= 1.25
+            elif "new" in ms:
+                lunar_scale *= 0.65
+            elif "gibbous" in ms:
+                lunar_scale *= 1.10
         now = dt_util.now()
         _sunrise, sunset = self._sun_times(now)
         rise_start = sunset
@@ -1179,19 +1257,23 @@ class TankController:
     async def async_set_motion_number(self, key, value):
         if key not in ("motion_intensity", "motion_speed"):
             return
-        setattr(self, key, max(0, min(100, int(value))))
+        minimum = 1 if key == "motion_speed" else 0
+        setattr(self, key, max(minimum, min(100, int(value))))
         await self._save()
         self._notify()
 
     async def _motion_update(self, _now):
-        """Animate only the rear ColorCast. Glowrium and Fluval remain
-        under schedule/native-effect control to prevent unsafe channel writes."""
+        """Animate the Tuya RGB-only ColorCast smoothly and add gentle Glowrium overhead
+        caustic breathing on a safe cadence. Bluetooth fixtures (Fluval Aquasky 2, Govee,
+        Flux) are never polled here to prevent BLE queue congestion."""
         maintenance = self.hass.states.get("input_boolean.aquarium_maintenance_active")
         if maintenance and maintenance.state == "on":
             return
         if not self.schedule_enabled:
             return
         if self.motion_mode == "Off" or self.motion_intensity <= 0 or self.atmosphere_intensity <= 0:
+            return
+        if self.profile in ("Fluval Only", "Glowrium Only", "Fluval + Glowrium"):
             return
         now = dt_util.now()
         sunrise, sunset = self._sun_times(now)
@@ -1204,66 +1286,106 @@ class TankController:
         intensity = (self.motion_intensity / 100.0) * mode_scale
         phase_speed_cap = 35 if self.phase == "Sunrise" else (25 if self.phase == "Sunset" else (12 if self.phase in ("Early Night", "Late Night") else 60))
         effective_speed = min(self.motion_speed, phase_speed_cap)
-        speed = .12 + (effective_speed / 100.0) * .30
+        speed = .08 + (effective_speed / 100.0) * .22
         phase = self._motion_tick * speed
         wave = (math.sin(phase) + 1) / 2
         secondary = (math.sin(phase * .63 + 1.7) + 1) / 2
-        # The Day Program owns hue. Motion is brightness-only so a pulse or ripple
-        # can never wash a crimson/rose/amber scene into an unrelated blue/white.
-        if self.phase in ("Early Night", "Late Night") and self.moonlight != "Off":
-            base = MOONLIGHT_RGB.get(self.moonlight) or WORLD_LIGHTING.get(self.world, WORLD_LIGHTING["Caribbean Lagoon"])["colorcast"]
-        else:
-            world = WORLD_LIGHTING.get(self.world, WORLD_LIGHTING["Caribbean Lagoon"])
-            season_colors = {"Spring": (115, 225, 145), "Summer": (255, 190, 75),
-                "Autumn": (220, 95, 35), "Winter": (115, 185, 255),
-                "Halloween": (255, 75, 0), "Christmas": (30, 190, 85),
-                "Valentine's Day": (245, 65, 145), "New Year": (175, 190, 255),
-                "Fourth of July": (215, 45, 55), "Earth Day": (45, 175, 90)}
-            base = ((season_colors.get(self.season) if self.season != "Off" else None)
-                    or (self.custom_rgb if self.spectrum_preset != "World palette" else world["colorcast"]))
-            r, g, b = base
-            warmth = self.warmth / 100.0
-            r = max(0, min(255, round(r + 45 * warmth)))
-            b = max(0, min(255, round(b - 45 * warmth)))
-            gray = round((r + g + b) / 3)
-            sat = self.saturation / 100.0
-            base = tuple(max(0, min(255, round(gray + (v - gray) * sat))) for v in (r, g, b))
-            if self.phase == "Sunset":
-                base = (min(255, round(base[0] * 1.18)), round(base[1] * .72), round(base[2] * .42))
+        tertiary = (math.sin(phase * 1.47 + 0.8) + 1) / 2
+
         style = self.animation
         if style == "Scene Motion":
             style = SCENE_PRESETS.get(self.scene, {}).get("animation", "Water Shimmer")
-        if style in ("Water Shimmer", "Caustic Ripple", "Wave Sweep", "Current Drift", "Scene Motion"):
-            brightness_factor = 1.0 - .28 * intensity + (.36 * intensity * wave)
+
+        if style in ("Water Shimmer", "Caustic Ripple", "Wave Sweep", "Current Drift", "Sunlight Breakthrough", "Cave Shimmer", "Tidal Surge", "Scene Motion"):
+            # Dual-frequency water-surface interference with soft specular crests
+            caustic = (0.62 * wave + 0.38 * secondary) ** 0.85
+            brightness_factor = 1.0 - .26 * intensity + (.38 * intensity * caustic)
         elif style in ("Color Drift", "Rolling Gradient", "Color Morph", "Prism Rotation", "Spectrum Sweep"):
-            # Legacy color-motion names now modulate luminance only under Day Program authority.
-            brightness_factor = .82 + .22 * intensity * wave
-        elif style in ("Breathing Glow", "Soft Pulse", "Deep Glow", "Bioluminescent Wave", "Aurora Flow", "Starlight Twinkle", "Cosmic Drift", "Firefly Glow", "Mist Drift", "Sunlight Breakthrough"):
-            brightness_factor = .72 + .48 * intensity * wave
+            # Smooth rolling swell paired with _world_colorcast_output micro-hue drift
+            roll = 0.55 * wave + 0.45 * secondary
+            brightness_factor = .80 + .28 * intensity * roll
+        elif style in ("Breathing Glow", "Soft Pulse", "Deep Glow", "Mist Drift"):
+            # Asymmetric inhale/exhale organic breathing curve
+            breath = wave ** 1.5
+            brightness_factor = .70 + .46 * intensity * breath
+        elif style in ("Starlight Twinkle", "Firefly Glow", "Bioluminescent Wave", "Aurora Flow", "Cosmic Drift"):
+            # Calm baseline with occasional organic bioluminescent swells
+            twinkle = 0.35 * wave + 0.65 * (tertiary ** 2)
+            brightness_factor = .74 + .44 * intensity * twinkle
         else:
             brightness_factor = 1.0
-        color = base
-        # Modulate the already-computed Day Program brightness instead of
-        # inventing a second brightness curve that could exceed its recipe.
-        baseline = getattr(self, "_colorcast_target_brightness", None)
+
+        # Subtle presence shimmer when someone enters the bonus room (5-minute cooldown)
+        presence = self.hass.states.get("binary_sensor.bonus_room_motion")
+        if (
+            presence and presence.state == "on"
+            and self.phase not in ("Early Night", "Late Night")
+            and (self._last_presence_shimmer_at is None or (now - self._last_presence_shimmer_at).total_seconds() >= 300)
+        ):
+            self._last_presence_shimmer_at = now
+        if self._last_presence_shimmer_at and (now - self._last_presence_shimmer_at).total_seconds() <= 15:
+            brightness_factor *= 1.08
+
+        # Use immutable Day Program baseline so repeated motion ticks never ratchet/drift brightness
+        baseline = self._colorcast_base_brightness if self._colorcast_base_brightness is not None else getattr(self, "_colorcast_target_brightness", None)
         if baseline is None:
             return
         phase_cap = (5 if self.phase == "Late Night" else 8) if self.phase in ("Early Night", "Late Night") else (45 if self.phase == "Sunrise" else (55 if self.phase == "Sunset" else 100))
         brightness = max(1, min(phase_cap, round(baseline * brightness_factor)))
-        # Animated blends can overshoot a channel's legal 0..255 range.
-        # Clamp at the service boundary so malformed RGB can never reach HA.
-        color = tuple(max(0, min(255, int(round(channel)))) for channel in color)
+
+        # Tuya RGB-only rate-limit guard: only send when brightness shifts >= 2% or 25s elapsed
         entity = self.cfg.get("colorcast")
-        if self._entity_exists(entity):
-            self._colorcast_target_rgb = tuple(color)
+        should_send_cc = (
+            self._last_motion_sent_brightness is None
+            or abs(brightness - self._last_motion_sent_brightness) >= 2
+            or self._last_motion_sent_at is None
+            or (now - self._last_motion_sent_at).total_seconds() >= 25
+        )
+        if self._entity_exists(entity) and should_send_cc:
             self._colorcast_target_brightness = brightness
             self._colorcast_output_owner = "Day Program animation (brightness only)"
-            # The Day Program already owns hue/saturation. Motion is strictly a
-            # luminance modulation; do not resend RGB on every animation tick.
-            await self.hass.services.async_call("light", "turn_on", {"entity_id": entity, "brightness_pct": brightness}, blocking=True)
-        # Motion is intentionally restricted to the independent rear ColorCast.
-        # Glowrium remains on its world-spectrum/photoperiod controller and Fluval
-        # remains on its scheduled profile/native-effect controller.
+            self._last_motion_sent_brightness = brightness
+            self._last_motion_sent_at = now
+            await self.hass.services.async_call(
+                "light", "turn_on",
+                {"entity_id": entity, "brightness_pct": brightness, "transition": 6},
+                blocking=True,
+            )
+
+        # Gentle Glowrium overhead caustic breathing (every 30s, Wi-Fi safe, never touches BLE Fluval)
+        if (
+            self.phase not in ("Early Night", "Late Night")
+            and self._glowrium_entities_ready()
+            and (self._last_glowrium_motion_at is None or (now - self._last_glowrium_motion_at).total_seconds() >= 28)
+        ):
+            self._last_glowrium_motion_at = now
+            weather = self._local_weather(now)
+            cloud_weather = weather in ("Partly cloudy", "Cloudy", "Wind", "Gusty Wind", "Drizzle", "Passing Storm") or self.atmosphere == "Cloud Shadows"
+            if cloud_weather and (self._cloud_dip_until is None or now >= self._cloud_dip_until) and random.random() < 0.18:
+                self._cloud_dip_until = now + timedelta(seconds=random.randint(25, 45))
+            cloud_dip = 0.85 if (self._cloud_dip_until and now < self._cloud_dip_until) else 1.0
+
+            base_levels = getattr(self, "_glowrium_base_levels", None)
+            if base_levels:
+                # Modulate cyan/blue out-of-phase with ColorCast; keep Fluval untouched
+                sway = (secondary - 0.5) * 0.16 * intensity
+                mod_map = {
+                    "glowrium_white": max(0, min(100, round(base_levels.get("glowrium_white", 0) * cloud_dip))),
+                    "glowrium_blue": max(0, min(100, round(base_levels.get("glowrium_blue", 0) * (1.0 + sway)))),
+                    "glowrium_cyan": max(0, min(100, round(base_levels.get("glowrium_cyan", 0) * (1.0 - sway * 1.1)))),
+                }
+                if style in ("Aurora Flow", "Bioluminescent Wave", "Water Shimmer", "Caustic Ripple"):
+                    mod_map["glowrium_violet"] = max(0, min(100, round(base_levels.get("glowrium_violet", 0) * (1.0 + 0.12 * intensity * (tertiary - 0.5)))))
+                for key, pct in mod_map.items():
+                    ent = self.cfg.get(key)
+                    prev = self._last_glowrium_motion_levels.get(key)
+                    if self._entity_exists(ent) and pct > 0 and (prev is None or abs(pct - prev) >= 2):
+                        self._last_glowrium_motion_levels[key] = pct
+                        await self.hass.services.async_call(
+                            "light", "turn_on",
+                            {"entity_id": ent, "brightness_pct": pct, "transition": 12},
+                            blocking=True,
+                        )
 
     async def async_set_creative(self, key, value):
         allowed = {"atmosphere": ATMOSPHERE_OPTIONS, "mood": MOOD_OPTIONS,
