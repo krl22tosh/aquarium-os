@@ -194,10 +194,18 @@ Dashboard frontend dependencies: install Mushroom Cards and ApexCharts Card usin
 ## 3.3.14 ColorCast and diagnostics
 See `docs/3.3.14_RELEASE_NOTES.md` for live ColorCast feedback, hue-stable animation, phase-limited events, and phase/rotation diagnostics.
 
+## Documentation
+
+- [Installation and upgrade guide](INSTALLATION.md)
+- [Existing release-specific instructions](docs/INSTALL_3.3.18.md)
+- [Entity reference](docs/ENTITY_IDS.md)
+- [Project story / article draft](docs/WORDPRESS-POST-DRAFT.md)
+
 ## Human–AI Collaboration & Credits
 
-Aquarium OS is developed through a human-directed collaboration between its creator and AI development tools.
+This is a human-directed project developed with AI assistance. I set the goals, priorities, design direction and acceptance decisions, and I review and test the work.
 
-The project creator defines the aquarium-care goals, hardware and Home Assistant requirements, lighting behavior, safety boundaries, dashboard experience, and feature priorities. The creator reviews behavior, tests changes against the intended setup, reports problems, and decides which changes are accepted. AI tools assist with architecture, YAML and Python implementation, troubleshooting, documentation, and test development.
+I used Claude, ChatGPT, and Google AI tools, all on their free tiers. I regularly bounced ideas, proposed implementations, and answers between the assistants: I would ask one system for an approach, take it to another for critique or alternatives, compare disagreements, and iterate. This informal cross-review process helped me explore options and catch issues, but it does not guarantee correctness.
 
-Aquarium-related automation is designed around the creator's stated safety requirements. AI assistance does not replace human review or authorize changes to real aquarium equipment; changes are subject to the project's documented safeguards and the creator's approval.
+The AI tools assisted with research, architecture, implementation, troubleshooting, test ideas, and documentation. The project direction and final decisions remained mine. This is not a claim of solo hand-written development, nor a claim that AI autonomously designed, validated, or shipped the project.
+
