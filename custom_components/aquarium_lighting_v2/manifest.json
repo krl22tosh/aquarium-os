@@ -2,11 +2,13 @@
   "domain": "aquarium_lighting_v2",
   "name": "Aquarium Lighting",
   "version": "3.3.21",
-  "documentation": "https://github.com/",
-  "issue_tracker": "",
-  "codeowners": [],
+  "documentation": "https://github.com/krl22tosh/aquarium-os",
+  "issue_tracker": "https://github.com/krl22tosh/aquarium-os/issues",
+  "codeowners": [
+    "krl22tosh"
+  ],
   "config_flow": true,
-  "iot_class": "local_push",
+  "iot_class": "local_polling",
   "requirements": [],
   "dependencies": [],
   "after_dependencies": []
