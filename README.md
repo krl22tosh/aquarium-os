@@ -1,9 +1,11 @@
-# Aquarium OS 3.3.18 — Aquarium Monitoring & Care Expansion
+# Aquarium OS 3.3.21 — Aquarium Monitoring & Care Expansion
 ## Aquarium AI Observer and Jellyfin Entertainment Lighting (optional packages)
 
 The optional `packages/aquarium_ai_observer.yaml` adds a low-load camera observer using your supplied LLM Vision provider ID and `moondream:v2` model. It inspects `camera.fishcam` once per hour at minute 17 and includes a manual Inspect Now script. The report is advisory and stored as a 255-character summary in an `input_text` helper; the full analysis is retained in the LLM Vision timeline. The prompt now requires a clean `CONFIDENCE: High/Medium/Low` first line and prohibits health, chemistry, and lighting-control claims. It is intentionally not allowed to control lights. Enable packages in `configuration.yaml` if packages are not already loaded, then restart Home Assistant. Install/configure LLM Vision first.
 
 Version 3.3.18 adds recurring care reminders and numeric water-test trend sensors to the optional care package. It also adds a combined Glowrium/Fluval/ColorCast 24-hour output chart, fixture mapping diagnostics, and validated settings backup/restore. See `docs/INSTALL_3.3.18.md` before updating.
+
+Current version is 3.3.21 (see `docs/3.3.21_RELEASE_NOTES.md`); the 3.3.18 notes above remain as release history.
 
 The analyzer sends one still image per inspection, not a video clip. Moondream 2 is image-capable but not a native video model; video analysis would require a video/frame-extraction workflow and may be heavier on the older hardware. The hourly schedule is deliberately conservative.
 
@@ -20,7 +22,7 @@ A compact Home Assistant integration for the aquarium. It keeps local tank weath
 
 ## Install
 1. Back up Home Assistant.
-2. Replace `custom_components/aquarium_lighting_v2/` with the folder in this 3.3.18 package.
+2. Replace `custom_components/aquarium_lighting_v2/` with the folder in this 3.3.21 package.
 3. Restart Home Assistant. Keep the existing integration config entry.
 4. Import `dashboard/Tank_Lighting_Dashboard.yaml` as a Lovelace dashboard.
 

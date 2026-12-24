@@ -37,7 +37,7 @@ script:
       - action: llmvision.image_analyzer
         continue_on_error: true
         data:
-          provider: 01M0KKXYENG8MWD2A7FZA1Q22R
+          provider: 01M9K5XSGED1V8S2MB67M45JM9
           model: moondream:v2
           image_entity:
             - camera.fishcam
@@ -68,19 +68,28 @@ script:
           entity_id: input_datetime.aquarium_ai_observer_last_run
         data:
           datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+      - variables:
+          report_ok: >-
+            {{ aquarium_observer_result is defined
+               and aquarium_observer_result.response_text is defined
+               and (aquarium_observer_result.response_text | string | trim | length) > 0 }}
       - action: input_text.set_value
         target:
           entity_id: input_text.aquarium_ai_observer_last_status
         data:
-          value: "Inspection finished; full image analysis is in the LLM Vision timeline"
+          value: >-
+            {{ 'Inspection finished; full image analysis is in the LLM Vision timeline'
+               if report_ok else 'Inspection failed or timed out; check LLM Vision logs' }}
       - action: input_text.set_value
         target:
           entity_id: input_text.aquarium_ai_observer_last_report
         data:
           value: >-
-            {% set report = aquarium_observer_result.response_text | default('', true) | string %}
-            {% set clean = report | regex_replace('\s+', ' ') | trim %}
-            {{ (clean if clean else 'Full report is in the LLM Vision timeline.')[:255] }}
+            {% if report_ok %}
+              {{ (aquarium_observer_result.response_text | string | regex_replace('\s+', ' ') | trim)[:255] }}
+            {% else %}
+              Inspection failed or returned no text.
+            {% endif %}
 
 automation:
   - id: aquarium_ai_observer_hourly

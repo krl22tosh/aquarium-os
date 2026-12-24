@@ -2,10 +2,23 @@ import ast, json, pathlib, zipfile
 ROOT = pathlib.Path(__file__).parents[1]
 COMPONENT = ROOT / "custom_components" / "aquarium_lighting_v2"
 
+def _version():
+    return (ROOT/'VERSION').read_text().strip()
+
 def test_manifest_version_and_domain():
     m=json.loads((COMPONENT/'manifest.json').read_text())
-    assert m['version']=='3.3.18'
+    assert m['version']==_version()
     assert m['domain']=='aquarium_lighting_v2'
+
+def test_manifest_metadata_and_strings_mirror():
+    m=json.loads((COMPONENT/'manifest.json').read_text())
+    assert m['codeowners']==['krl22tosh']
+    assert m['documentation']=='https://github.com/krl22tosh/aquarium-os'
+    assert m['issue_tracker']=='https://github.com/krl22tosh/aquarium-os/issues'
+    assert m['iot_class']=='local_polling'
+    strings=json.loads((COMPONENT/'strings.json').read_text())
+    english=json.loads((COMPONENT/'translations'/'en.json').read_text())
+    assert strings==english
 
 def test_python_sources_compile():
     for p in COMPONENT.glob('*.py'):
@@ -41,7 +54,7 @@ def test_dashboard_has_monitor_and_controls():
 def test_dashboard_yaml_loads():
     import yaml
     data=yaml.safe_load((ROOT/'dashboard'/'Tank_Lighting_Dashboard.yaml').read_text())
-    assert data['title']=='Aquarium OS 3.3.18'
+    assert data['title']==f'Aquarium OS {_version()}'
     assert data['views']
 
 
@@ -135,7 +148,8 @@ def test_motion_engine_and_coordinated_scene_recipes():
     number=(COMPONENT/'number.py').read_text()
     assert 'MOTION_MODE_OPTIONS' in const and 'ANIMATION_OPTIONS' in const
     assert 'async def _motion_update' in controller
-    assert 'remains on its scheduled profile/native-effect controller' in controller
+    assert 'never polled here to prevent BLE queue congestion' in controller
+    assert 'keep Fluval untouched' in controller
     assert 'async_set_motion_number' in controller
     assert 'motion_mode' in select and 'animation' in select
     assert 'motion_intensity' in number and 'motion_speed' in number
@@ -154,7 +168,7 @@ def test_moonlight_phase_intensity_and_motion_cannot_override_new_moon():
     assert 'MOONLIGHT_INTENSITY.get(self.moonlight, 0.10)' in controller
     assert 'lunar_scale * rise_fraction * self._moon_fade_factor' in controller
     motion=controller[controller.index('    async def _motion_update'):controller.index('    async def async_set_creative')]
-    assert 'baseline = getattr(self, "_colorcast_target_brightness", None)' in motion
+    assert "baseline = self._colorcast_base_brightness" in motion
     assert 'baseline * brightness_factor' in motion
     sensor=(COMPONENT/'sensor.py').read_text()
     assert 'moonlight_intensity_percent' in sensor
@@ -164,7 +178,7 @@ def test_ai_observer_uses_supplied_llm_vision_configuration():
     import yaml
     package=yaml.safe_load((ROOT/'packages'/'aquarium_ai_observer.yaml').read_text())
     action=package['script']['aquarium_ai_observer_inspect_now']['sequence'][2]['data']
-    assert action['provider']=='01M0KKXYENG8MWD2A7FZA1Q22R'
+    assert action['provider']=='01M9K5XSGED1V8S2MB67M45JM9'
     assert action['model']=='moondream:v2'
     assert action['image_entity']==['camera.fishcam']
     assert action['target_width']==1280 and action['max_tokens']==2000
@@ -200,7 +214,7 @@ def test_new_packages_and_dashboard_yaml_parse():
 def test_status_sensor_reports_all_six_live_glowrium_channels():
     sensor=(COMPONENT/'sensor.py').read_text()
     for channel in ('white','red','blue','cyan','violet','uva'):
-        assert f'"{channel}": "light.aquarium_glowrium_{channel}"' in sensor
+        assert f'"{channel}": c.cfg.get("glowrium_{channel}")' in sensor
     assert 'glowrium_channels' in sensor
     assert 'glowrium_channel_levels_percent' in sensor
     assert 'async_track_state_change_event' in sensor
@@ -215,6 +229,8 @@ def test_observer_confidence_prompt_and_safe_summary():
     assert 'CONFIDENCE: High' in prompt and 'CONFIDENCE: Medium' in prompt and 'CONFIDENCE: Low' in prompt
     assert 'Never recommend changing aquarium lighting' in prompt
     assert '[:255]' in str(package)
+    assert 'report_ok' in str(package)
+    assert 'Inspection failed or timed out' in str(package)
 
 
 def test_jellyfin_toggle_changes_apply_during_playback():
@@ -276,14 +292,14 @@ def test_master_auto_manual_and_day_program_controls():
     const=(COMPONENT/'const.py').read_text()
     controller=(COMPONENT/'controller.py').read_text()
     dash=(ROOT/'dashboard'/'Tank_Lighting_Dashboard.yaml').read_text()
-    assert 'select.aquarium_operating_mode' in dash
-    assert 'select.aquarium_day_program' in dash
+    assert 'select.tank_lighting_aquarium_operating_mode' in dash
+    assert 'select.tank_lighting_aquarium_day_program' in dash
     assert 'async_set_schedule(True)' in sel and 'async_set_schedule(False)' in sel
     assert 'async_set_scene(option)' in sel
     assert 'DAY_PROGRAM_OPTIONS' in const
     assert 'if not self.schedule_enabled:' in controller
     assert 'if not self.schedule_enabled:\n            return' in controller
-    assert len(__import__('ast').literal_eval(const.split('DAY_PROGRAM_OPTIONS = ',1)[1].split('\n\n',1)[0])) == 20
+    assert len(__import__('ast').literal_eval(const.split('DAY_PROGRAM_OPTIONS = ',1)[1].split('\n\n',1)[0])) == 23
 
 
 def test_cinematic_phase_engine_has_independent_persisted_durations():
@@ -302,7 +318,8 @@ def test_auto_day_program_suppresses_creative_rotation_overrides():
     d=(ROOT/'dashboard'/'Tank_Lighting_Dashboard.yaml').read_text()
     assert 'custom:mushroom-select-card' in d
     assert 'custom:apexcharts-card' in d
-    assert 'number.tank_dawn_ramp_duration' in d
+    assert 'number.tank_lighting_blackout_to_sunrise_ramp' in d
+    assert 'number.tank_lighting_sunrise_to_midday_ramp' in d
     assert 'sensor.aquarium_glowrium_water_temperature' in d
 
 
@@ -313,7 +330,7 @@ def test_colorcast_status_and_day_program_hue_authority():
     for token in ('"colorcast": colorcast','"intended_rgb"','"matches_intended_color"','"phase_transition"','"effective_enabled"','"suspended_by_day_program"'):
         assert token in sensor
     motion=controller[controller.index('    async def _motion_update'):controller.index('    async def async_set_creative')]
-    assert 'color = base' in motion
+    assert 'Day Program animation (brightness only)' in motion
     assert '"brightness_pct": brightness' in motion
     assert 'round(g * (1 + .08' not in motion
     event=controller[controller.index('    async def _apply_cinematic_event'):controller.index('    async def async_update')]

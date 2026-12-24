@@ -1,4 +1,4 @@
-title: Aquarium OS 3.3.18
+title: Aquarium OS 3.3.21
 views:
 - title: Aquarium OS Overview
   path: aquarium-overview
@@ -89,7 +89,7 @@ views:
       - entity: select.tank_lighting_aquarium_operating_mode
         name: Operating Mode — Auto or Manual
       - entity: select.tank_lighting_aquarium_day_program
-        name: Aquarium Day Program — 20 coordinated daily experiences
+        name: Aquarium Day Program — 23 coordinated daily experiences
       - entity: switch.tank_schedule
         name: Automatic phase schedule (status / fallback control)
       - entity: number.tank_transition
