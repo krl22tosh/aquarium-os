@@ -1,4 +1,4 @@
-title: Aquarium OS 3.3.21
+title: Aquarium OS 3.3.22
 views:
 - title: Aquarium OS Overview
   path: aquarium-overview
@@ -473,6 +473,7 @@ views:
       entities:
       - select.tank_weather
       - select.tank_moonlight
+      - switch.tank_moonlight_follows_weather
       - switch.tank_lighting_tank_random_storms
       - button.tank_storm_now
     - type: markdown

@@ -224,9 +224,10 @@ MOONLIGHT_OPTIONS = [
     "Coral Ghost", "Lunar Eclipse", "Volcanic Vent", "Midnight Lagoon", "Off",
 ]
 
-# Weather-to-moonlight palette: changing Weather applies a compatible night palette.
-# This is a one-way recipe link; manual Moonlight changes remain independent until
-# Weather is changed again.
+# Weather-to-moonlight palette: the default night palette for each Weather.
+# It applies only while Moonlight Follows Weather is on. A manual Moonlight
+# pick sticks across Weather and Scene/Day Program changes until the user
+# explicitly re-links it with that switch.
 WEATHER_MOONLIGHT_MAP = {
     "Local cycle": "Natural silver", "Clear": "Silver Moon", "Sunny": "Warm moon",
     "Partly cloudy": "Crescent Moon", "Cloudy": "Quarter Moon", "Overcast": "New Moon",
