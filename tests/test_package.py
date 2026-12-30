@@ -358,11 +358,14 @@ def test_weather_selection_links_compatible_moonlight_one_way():
     controller=(COMPONENT/'controller.py').read_text()
     select=(COMPONENT/'select.py').read_text()
     sensor=(COMPONENT/'sensor.py').read_text()
+    switch=(COMPONENT/'switch.py').read_text()
     assert 'WEATHER_MOONLIGHT_MAP' in const
-    assert 'linked_moonlight = WEATHER_MOONLIGHT_MAP.get(value)' in controller
-    assert 'self.moonlight = linked_moonlight' in controller
+    # Weather link is a default only, guarded by the manual override flag.
+    assert '_apply_weather_linked_moonlight' in controller
+    assert 'moonlight_manual_override' in controller
     assert 'Weather linked moonlight:' in controller
     assert 'weather_moonlight_link' in sensor
+    assert 'Moonlight Follows Weather' in switch
     assert 'async_set(self.key, option)' in select  # Moonlight remains directly selectable
 
 def test_weather_moonlight_mapping_covers_all_weather_options():

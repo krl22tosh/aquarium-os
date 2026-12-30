@@ -35,6 +35,35 @@ class TankRandomStormsSwitch(SwitchEntity):
     async def async_turn_off(self):
         await self.controller.async_set_random_storms(False)
 
+class TankMoonlightFollowWeatherSwitch(SwitchEntity):
+    """On: Moonlight follows the weather-linked palette.
+
+    Picking Moonlight directly turns this off and the pick sticks across
+    weather and scene/day-program changes. Turning it back on is the
+    explicit re-link: it immediately applies the current weather's palette.
+    """
+    _attr_suggested_object_id = "tank_moonlight_follows_weather"
+    _attr_name = "Moonlight Follows Weather"
+    _attr_has_entity_name = False
+    _attr_unique_id = "aquarium_lighting_v2_moonlight_follows_weather"
+    _attr_icon = "mdi:moon-waning-crescent"
+
+    def __init__(self, controller):
+        self.controller = controller
+        self._attr_device_info = {"identifiers": {(DOMAIN, controller.entry.entry_id)}, "name": "Tank Lighting", "manufacturer": "Tank Lighting"}
+
+    @property
+    def is_on(self):
+        return not self.controller.moonlight_manual_override
+
+    async def async_turn_on(self):
+        await self.controller.async_set_moonlight_follow_weather(True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self):
+        await self.controller.async_set_moonlight_follow_weather(False)
+        self.async_write_ha_state()
+
 class TankRotationSwitch(SwitchEntity):
     _attr_has_entity_name = False
     def __init__(self, controller, key, name, unique_id, icon):
@@ -61,4 +90,4 @@ async def async_setup_entry(hass, entry, async_add_entities):
         ("moonlight", "Moonlight Rotation", "moonlight_rotation", "mdi:moon-waning-crescent"),
         ("events", "Cinematic Event Rotation", "event_rotation", "mdi:movie-roll"),
     ]
-    async_add_entities([TankScheduleSwitch(c), TankRandomStormsSwitch(c), *[TankRotationSwitch(c, *item) for item in rotations]])
+    async_add_entities([TankScheduleSwitch(c), TankRandomStormsSwitch(c), TankMoonlightFollowWeatherSwitch(c), *[TankRotationSwitch(c, *item) for item in rotations]])

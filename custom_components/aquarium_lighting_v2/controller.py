@@ -49,6 +49,10 @@ class TankController:
         self.weather = "Local cycle"
         self.photoperiod = "Natural"
         self.moonlight = "Natural silver"
+        # True once the user picks Moonlight directly. While set, weather and
+        # scene/day-program applies must not overwrite that choice; only the
+        # explicit Moonlight Follows Weather switch re-links it.
+        self.moonlight_manual_override = False
         self.profile = "Freshwater"
         self.schedule_enabled = True
         self.transition_minutes = 30  # legacy compatibility
@@ -127,6 +131,38 @@ class TankController:
         self._startup_task = None
         self._startup_recovery_complete = False
 
+    @staticmethod
+    def _linked_moonlight(weather):
+        linked = WEATHER_MOONLIGHT_MAP.get(weather)
+        return linked if linked in MOONLIGHT_OPTIONS else None
+
+    @staticmethod
+    def _restore_moonlight_override(saved):
+        """Restore the manual-moonlight flag, migrating pre-flag saves.
+
+        Saves from before the flag existed have no key. If the saved
+        moonlight differs from the weather-linked palette, it can only be
+        there because the user picked it, so treat it as a manual override
+        instead of letting the next scene/weather apply stomp it.
+        """
+        if isinstance(saved.get("moonlight_manual_override"), bool):
+            return saved["moonlight_manual_override"]
+        moonlight = saved.get("moonlight")
+        if moonlight in MOONLIGHT_OPTIONS:
+            return moonlight != TankController._linked_moonlight(saved.get("weather"))
+        return False
+
+    def _apply_weather_linked_moonlight(self, weather):
+        """Apply the weather-linked palette unless the user overrode it.
+
+        Returns the linked palette when applied, else None.
+        """
+        linked = self._linked_moonlight(weather)
+        if linked is None or self.moonlight_manual_override:
+            return None
+        self.moonlight = linked
+        return linked
+
     async def async_start(self):
         saved = await self.store.async_load() or {}
         self.world = saved.get("world", self.world) if saved.get("world") in WORLDS else self.world
@@ -134,6 +170,7 @@ class TankController:
         self.weather = saved.get("weather", self.weather) if saved.get("weather") in WEATHER_OPTIONS else self.weather
         self.photoperiod = "10 hours"
         self.moonlight = saved.get("moonlight", self.moonlight) if saved.get("moonlight") in MOONLIGHT_OPTIONS else self.moonlight
+        self.moonlight_manual_override = self._restore_moonlight_override(saved)
         # Every HA restart returns to the requested planted-tank baseline.
         # Runtime profile/mode changes remain available until the next reboot.
         self.profile = "Freshwater Planted"
@@ -304,6 +341,9 @@ class TankController:
                 continue
             if key == "moonlight" and self.phase not in ("Early Night", "Late Night"):
                 continue
+            # A manually picked moonlight sticks; rotation never replaces it.
+            if key == "moonlight" and self.moonlight_manual_override:
+                continue
             last = self.rotation_last.get(key, now)
             interval = self.rotation_intervals[key]
             if (now - last).total_seconds() < interval * 60:
@@ -321,7 +361,7 @@ class TankController:
             if key == "spectrum":
                 await self.async_set_spectrum(chosen)
             elif key in ("world", "weather", "moonlight"):
-                await self.async_set(key, chosen)
+                await self.async_set(key, chosen, manual=False)
             else:
                 await self.async_set_creative(key, chosen)
             self.rotation_last[key] = now
@@ -352,6 +392,7 @@ class TankController:
         settings = {
             "world": self.world, "scene": self.scene, "weather": self.weather,
             "moonlight": self.moonlight,
+            "moonlight_manual_override": self.moonlight_manual_override,
             "random_storms": self.random_storms, "transition_minutes": self.transition_minutes,
             "dawn_ramp_minutes": self.dawn_ramp_minutes,
             "sunrise_to_midday_minutes": self.sunrise_to_midday_minutes,
@@ -407,7 +448,7 @@ class TankController:
             "mood": MOOD_OPTIONS, "director": DIRECTOR_OPTIONS,
             "time_machine": TIME_MACHINE_OPTIONS, "season": SEASON_OPTIONS,
             "motion_mode": MOTION_MODE_OPTIONS, "animation": ANIMATION_OPTIONS,
-            "spectrum_preset": SPECTRUM_PRESETS,
+            "spectrum_preset": ("World palette", *SPECTRUM_PRESETS),
             "schedule_mode": ("Actual Sun", "Daily Times", "Date & Time Override"),
         }
         staged = {}
@@ -416,7 +457,7 @@ class TankController:
                 if not isinstance(value, str) or value not in choices[key]:
                     raise ValueError(f"Invalid value for {key}")
                 staged[key] = value
-            elif key in ("schedule_enabled", "random_storms"):
+            elif key in ("schedule_enabled", "random_storms", "moonlight_manual_override"):
                 if not isinstance(value, bool):
                     raise ValueError(f"{key} must be true or false")
                 staged[key] = value
@@ -456,6 +497,11 @@ class TankController:
             if key == "schedule_datetime":
                 value = dt_util.as_local(value)
             setattr(self, key, value)
+        if "moonlight" in staged and "moonlight_manual_override" not in staged:
+            # Old backup without the flag: same migration as startup restore.
+            self.moonlight_manual_override = (
+                self.moonlight != self._linked_moonlight(self.weather)
+            )
         await self._save()
         await self.async_update(force=True)
         if fixture_entities is not None:
@@ -467,6 +513,7 @@ class TankController:
         await self.store.async_save({
             "scene": self.scene, "world": self.world, "weather": self.weather,
             "photoperiod": self.photoperiod, "moonlight": self.moonlight,
+            "moonlight_manual_override": self.moonlight_manual_override,
             "profile": self.profile, "schedule_enabled": self.schedule_enabled,
             "transition_minutes": self.transition_minutes,
             "dawn_ramp_minutes": self.dawn_ramp_minutes,
@@ -616,13 +663,22 @@ class TankController:
         if self.random_storms and self.schedule_enabled:
             self._schedule_random_storm()
 
-    async def async_set(self, key, value):
+    async def async_set(self, key, value, *, manual=True):
+        """Set a selector value.
+
+        ``manual`` distinguishes a direct user pick (select entity) from an
+        automatic writer such as timed rotation. A manual Moonlight pick
+        sets the persisted override so weather/scene applies stop stomping
+        it; automatic Moonlight writes are refused while it is set.
+        """
         choices = {
             "world": WORLDS, "weather": WEATHER_OPTIONS,
             "photoperiod": PHOTOPERIOD_OPTIONS, "moonlight": MOONLIGHT_OPTIONS,
             "profile": list(LIGHTING_PROFILES),
         }
         if value not in choices[key]:
+            return
+        if key == "moonlight" and not manual and self.moonlight_manual_override:
             return
         # Selecting a new weather value explicitly cancels any temporary/manual storm.
         # This is essential: changing away from Storm must immediately replace the
@@ -643,15 +699,19 @@ class TankController:
             self._pending_world_apply = True
         old_value = getattr(self, key)
         setattr(self, key, value)
+        if key == "moonlight" and manual:
+            self.moonlight_manual_override = True
         linked_moonlight = None
         if key == "weather":
-            linked_moonlight = WEATHER_MOONLIGHT_MAP.get(value)
-            if linked_moonlight in MOONLIGHT_OPTIONS:
-                self.moonlight = linked_moonlight
+            # Weather-linked palette is the default only; a manually picked
+            # moonlight sticks across weather changes.
+            linked_moonlight = self._apply_weather_linked_moonlight(value)
         await self._save()
         await self.async_update(force=True)
-        if key == "weather" and old_value != value and linked_moonlight in MOONLIGHT_OPTIONS:
+        if key == "weather" and old_value != value and linked_moonlight:
             self._record_event(f"Weather linked moonlight: {value} → {linked_moonlight}")
+        elif key == "weather" and old_value != value and self.moonlight_manual_override:
+            self._record_event(f"Weather {value}: kept manual moonlight {self.moonlight}")
         if key in ("world", "profile") and old_value != value:
             label = "World" if key == "world" else "Lighting profile"
             await self._notify_central(f"Aquarium {label} Changed", f"{label} changed from {old_value} to {value}.", "info")
@@ -726,6 +786,23 @@ class TankController:
     async def async_set_schedule_datetime(self, value):
         self.schedule_datetime = dt_util.as_local(value)
         await self._save(); await self.async_update(force=True)
+
+    async def async_set_moonlight_follow_weather(self, enabled):
+        """Explicitly re-link Moonlight to Weather, or hold the current pick.
+
+        Turning follow on clears the manual override and immediately applies
+        the palette linked to the current weather. Turning it off holds
+        whatever moonlight is selected now.
+        """
+        self.moonlight_manual_override = not bool(enabled)
+        if enabled:
+            linked = self._apply_weather_linked_moonlight(self.weather)
+            if linked:
+                self._record_event(f"Moonlight re-linked to weather: {self.weather} → {linked}")
+        else:
+            self._record_event(f"Manual moonlight held: {self.moonlight}")
+        await self._save()
+        await self.async_update(force=True)
 
     async def async_set_rotation(self, key, enabled):
         if key not in self.rotation_enabled: return
@@ -1223,9 +1300,9 @@ class TankController:
         self.scene = scene
         self.world = preset["world"] if preset["world"] in WORLDS else self.world
         self.weather = preset["weather"] if preset["weather"] in WEATHER_OPTIONS else self.weather
-        linked_moonlight = WEATHER_MOONLIGHT_MAP.get(self.weather)
-        if linked_moonlight in MOONLIGHT_OPTIONS:
-            self.moonlight = linked_moonlight
+        # Scene weather supplies the default moonlight only; a manually
+        # picked moonlight sticks across scene/day-program applies.
+        self._apply_weather_linked_moonlight(self.weather)
         self.atmosphere = preset["atmosphere"] if preset["atmosphere"] in ATMOSPHERE_OPTIONS else self.atmosphere
         self.mood = preset["mood"] if preset["mood"] in MOOD_OPTIONS else self.mood
         motion_mode = preset.get("motion_mode")

@@ -133,7 +133,7 @@ class TankStatusSensor(SensorEntity):
             "day_program_authority": c.schedule_enabled,
             "effective_glowrium_scale_percent": round(GLOWRIUM_PROFILE_INTENSITY.get(c.profile, 0) * c.global_intensity / 100),
             "weather_source": "local simulation",
-            "weather_moonlight_link": {"enabled": True, "mapping": WEATHER_MOONLIGHT_MAP, "behavior": "Weather changes Moonlight one-way; manual Moonlight selection is independent until next Weather change"},
+            "weather_moonlight_link": {"enabled": not c.moonlight_manual_override, "manual_override": c.moonlight_manual_override, "mapping": WEATHER_MOONLIGHT_MAP, "behavior": "Weather-linked palette is the default only; a manual Moonlight selection sticks across Weather and Scene/Day Program changes until Moonlight Follows Weather is turned back on"},
             "control_mode": "Automatic" if c.schedule_enabled else "Manual",
             "moonlight_active": c.schedule_enabled and c.phase in ("Early Night", "Late Night") and not c._in_blackout(dt_util.now(), *c._sun_times(dt_util.now())) and c.moonlight != "Off",
             "storm_active": c.storm_until is not None and dt_util.now() < c.storm_until,
