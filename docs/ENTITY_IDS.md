@@ -6,7 +6,8 @@
 - `select.tank_weather`
 - `select.tank_daylight`
 - `select.tank_moonlight`
-- `switch.tank_moonlight_follows_weather` — on: moonlight follows the weather-linked palette; picking Moonlight directly turns it off and the pick sticks across Weather and Scene/Day Program changes until this is turned back on.
+- `switch.living_room_tank_lighting_fluval_moonlight` — on (default): Fluval joins the selected moonlight on RGB only, white channel always 0% at night; off: Glowrium + ColorCast only. The choice persists and sticks across Weather/Scene applies.
+- `switch.living_room_tank_lighting_moonlight_follows_weather` — on: moonlight follows the weather-linked palette; picking Moonlight directly turns it off and the pick sticks across Weather and Scene/Day Program changes until this is turned back on.
 - `switch.tank_schedule`
 - `switch.tank_lighting_tank_random_storms`
 - `number.tank_transition`

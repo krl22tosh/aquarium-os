@@ -383,10 +383,14 @@ def test_colorcast_rgb_tolerance_and_brightness_diagnostics():
     assert 'all(delta <= colorcast_rgb_tolerance' in sensor
 
 
-def test_fluval_fades_to_zero_and_is_not_a_moonlight_fixture():
+def test_fluval_joins_moonlight_rgb_only_white_zero():
     controller=(COMPONENT/'controller.py').read_text()
     scheduled=controller[controller.index('    def _scheduled_levels'):controller.index('    async def _apply_profile_channels')]
-    assert 'moon = (0, 0, 0, 0)' in scheduled
+    # Fluval joins moonlight on RGB only; white is always 0 at night and
+    # blackout still fades every channel to true zero.
+    assert 'moon = self._fluval_moonlight_levels()' in scheduled
+    assert 'return (0, red_level, green_level, blue_level)' in controller
+    assert 'Fluval white channel must be 0 at night' in controller
     assert 'zeroing_channel' in controller
     assert 'Native Fluval effect' in controller
     sensor=(COMPONENT/'sensor.py').read_text()

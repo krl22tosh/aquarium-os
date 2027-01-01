@@ -64,6 +64,35 @@ class TankMoonlightFollowWeatherSwitch(SwitchEntity):
         await self.controller.async_set_moonlight_follow_weather(False)
         self.async_write_ha_state()
 
+class TankFluvalMoonlightSwitch(SwitchEntity):
+    """On: Fluval joins moonlight on RGB only, white channel always 0%.
+
+    The choice persists and sticks across weather, scene/day-program and
+    rotation applies; only this switch changes it. Moonlight Off and the
+    blackout cutoff still take the Fluval to true zero.
+    """
+    _attr_suggested_object_id = "tank_lighting_fluval_moonlight"
+    _attr_name = "Fluval Moonlight"
+    _attr_has_entity_name = False
+    _attr_unique_id = "aquarium_lighting_v2_fluval_moonlight"
+    _attr_icon = "mdi:led-strip-variant"
+
+    def __init__(self, controller):
+        self.controller = controller
+        self._attr_device_info = {"identifiers": {(DOMAIN, controller.entry.entry_id)}, "name": "Tank Lighting", "manufacturer": "Tank Lighting"}
+
+    @property
+    def is_on(self):
+        return self.controller.fluval_moonlight_enabled
+
+    async def async_turn_on(self):
+        await self.controller.async_set_fluval_moonlight(True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self):
+        await self.controller.async_set_fluval_moonlight(False)
+        self.async_write_ha_state()
+
 class TankRotationSwitch(SwitchEntity):
     _attr_has_entity_name = False
     def __init__(self, controller, key, name, unique_id, icon):
@@ -90,4 +119,4 @@ async def async_setup_entry(hass, entry, async_add_entities):
         ("moonlight", "Moonlight Rotation", "moonlight_rotation", "mdi:moon-waning-crescent"),
         ("events", "Cinematic Event Rotation", "event_rotation", "mdi:movie-roll"),
     ]
-    async_add_entities([TankScheduleSwitch(c), TankRandomStormsSwitch(c), TankMoonlightFollowWeatherSwitch(c), *[TankRotationSwitch(c, *item) for item in rotations]])
+    async_add_entities([TankScheduleSwitch(c), TankRandomStormsSwitch(c), TankMoonlightFollowWeatherSwitch(c), TankFluvalMoonlightSwitch(c), *[TankRotationSwitch(c, *item) for item in rotations]])
