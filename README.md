@@ -1,11 +1,11 @@
-# Aquarium OS 3.3.22 — Aquarium Monitoring & Care Expansion
+# Aquarium OS 3.3.23 — Aquarium Monitoring & Care Expansion
 ## Aquarium AI Observer and Jellyfin Entertainment Lighting (optional packages)
 
 The optional `packages/aquarium_ai_observer.yaml` adds a low-load camera observer using your supplied LLM Vision provider ID and `moondream:v2` model. It inspects `camera.fishcam` once per hour at minute 17 and includes a manual Inspect Now script. The report is advisory and stored as a 255-character summary in an `input_text` helper; the full analysis is retained in the LLM Vision timeline. The prompt now requires a clean `CONFIDENCE: High/Medium/Low` first line and prohibits health, chemistry, and lighting-control claims. It is intentionally not allowed to control lights. Enable packages in `configuration.yaml` if packages are not already loaded, then restart Home Assistant. Install/configure LLM Vision first.
 
 Version 3.3.18 adds recurring care reminders and numeric water-test trend sensors to the optional care package. It also adds a combined Glowrium/Fluval/ColorCast 24-hour output chart, fixture mapping diagnostics, and validated settings backup/restore. See `docs/INSTALL_3.3.18.md` before updating.
 
-Current version is 3.3.22 (see `docs/3.3.22_RELEASE_NOTES.md`); earlier notes remain as release history.
+Current version is 3.3.23 (see `docs/3.3.23_RELEASE_NOTES.md`); earlier notes remain as release history.
 
 The analyzer sends one still image per inspection, not a video clip. Moondream 2 is image-capable but not a native video model; video analysis would require a video/frame-extraction workflow and may be heavier on the older hardware. The hourly schedule is deliberately conservative.
 
@@ -22,7 +22,7 @@ A compact Home Assistant integration for the aquarium. It keeps local tank weath
 
 ## Install
 1. Back up Home Assistant.
-2. Replace `custom_components/aquarium_lighting_v2/` with the folder in this 3.3.22 package.
+2. Replace `custom_components/aquarium_lighting_v2/` with the folder in this 3.3.23 package.
 3. Restart Home Assistant. Keep the existing integration config entry.
 4. Import `dashboard/Tank_Lighting_Dashboard.yaml` as a Lovelace dashboard.
 
@@ -35,7 +35,7 @@ The integration domain remains `aquarium_lighting_v2`. Existing World, Weather, 
 - **World:** changes all three fixture recipes: Fluval channel balance, Glowrium spectrum when enabled, and ColorCast accent color/brightness. The 09:00–19:00 default photoperiod remains unchanged.
 - **Weather:** local simulation only. Selecting a new weather value cancels a temporary Storm Now event and immediately replaces the Fluval Thunderstorm effect.
 - **Photoperiod:** Natural or fixed 8/10/12/14-hour day length.
-- **Moonlight:** silver, amber cave, emerald grotto, violet cave, teal abyss, warm moon, or off. Glowrium provides the selected moonlight when enabled by the lighting profile; ColorCast follows the selected world accent. A manually picked moonlight sticks across Weather and Scene/Day Program changes; the weather-linked palette is the default only while **Moonlight Follows Weather** (`switch.tank_moonlight_follows_weather`) is on, and turning it back on re-links immediately.
+- **Moonlight:** silver, amber cave, emerald grotto, violet cave, teal abyss, warm moon, or off. Glowrium, ColorCast, and the Fluval (RGB only, white channel always 0% at night, low blue/purple levels) all follow the selected moonlight; the **Fluval Moonlight** switch can opt the Fluval out, and that choice sticks. A manually picked moonlight sticks across Weather and Scene/Day Program changes; the weather-linked palette is the default only while **Moonlight Follows Weather** (`switch.tank_moonlight_follows_weather`) is on, and turning it back on re-links immediately.
 - **Automatic schedule:** enable/disable scheduled RGBW profile control. Turn it off before using manual Fluval channel sliders; turn it on to resume the current schedule.
 - **Transition length, sunrise/sunset offsets, and a moonlight off time:** controls the gradual sunrise and sunset ramps.
 - **Storm Now:** starts a four-minute Fluval Thunderstorm effect. Changing Weather cancels it immediately.

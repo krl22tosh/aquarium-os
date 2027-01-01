@@ -287,6 +287,19 @@ MOONLIGHT_RGB = {
     "Volcanic Vent": (255, 75, 20), "Midnight Lagoon": (15, 125, 195),
 }
 
+# Fluval moonlight: the Fluval fixture joins the selected moonlight scene on
+# its RGB channels only. The white channel is always 0% at night. Levels are
+# derived from MOONLIGHT_RGB / MOONLIGHT_INTENSITY, blue/purple-leaning (blue
+# is never below red or green) and capped low: at most
+# FLUVAL_MOONLIGHT_MAX_BLUE_PERCENT on the blue channel (Supermoon), typically
+# 2-3% for an ordinary moonlight look. Tuple order is white, red, green, blue.
+FLUVAL_MOONLIGHT_MAX_BLUE_PERCENT = 8
+FLUVAL_MOONLIGHT_STRENGTH = 30
+# Profiles that deliberately exclude the Fluval fixture keep it dark at night.
+FLUVAL_MOONLIGHT_EXCLUDED_PROFILES = (
+    "Glowrium Only", "ColorCast Only", "Glowrium + ColorCast", "Maintenance",
+)
+
 # World recipes: Fluval multipliers; Glowrium W, B, C, R, V, UVA percentages;
 # ColorCast RGB and normal accent intensity. UVA is deliberately conservative.
 WORLD_LIGHTING = {

@@ -1,7 +1,9 @@
 """Small local aquarium world controller.
 
-Only the Fluval native effect is used on the Fluval fixture. RGB moonlight is
-sent to the separate ColorCast/Glowrium fixtures, never to Fluval.
+The Fluval fixture joins the selected moonlight scene on its RGB channels
+only, at low blue/purple levels with the white channel always 0% at night.
+Native Fluval effects remain effect-only and are never combined with
+channel writes.
 """
 from __future__ import annotations
 from datetime import timedelta, time as dt_time, datetime
@@ -21,6 +23,7 @@ from .const import (
     LIGHTING_PROFILES, WEATHER_EFFECTS, FLUVAL_EFFECTS, MOONLIGHT_RGB,
     WORLD_LIGHTING, GLOWRIUM_PROFILE_INTENSITY, MOONLIGHT_INTENSITY, ATMOSPHERE_OPTIONS, MOOD_OPTIONS, DIRECTOR_OPTIONS,
     EVENT_OPTIONS, TIME_MACHINE_OPTIONS, SEASON_OPTIONS, SPECTRUM_PRESETS,
+    FLUVAL_MOONLIGHT_STRENGTH, FLUVAL_MOONLIGHT_EXCLUDED_PROFILES,
     MOOD_INTENSITY, DIRECTOR_INTENSITY, SCENE_OPTIONS, SCENE_PRESETS,
     MOTION_MODE_OPTIONS, ANIMATION_OPTIONS,
 )
@@ -53,6 +56,10 @@ class TankController:
         # scene/day-program applies must not overwrite that choice; only the
         # explicit Moonlight Follows Weather switch re-links it.
         self.moonlight_manual_override = False
+        # Fluval joins moonlight (RGB only, white 0%) unless Karl turns the
+        # Fluval Moonlight switch off; that choice persists and sticks
+        # across weather/scene/day-program applies.
+        self.fluval_moonlight_enabled = True
         self.profile = "Freshwater"
         self.schedule_enabled = True
         self.transition_minutes = 30  # legacy compatibility
@@ -171,6 +178,7 @@ class TankController:
         self.photoperiod = "10 hours"
         self.moonlight = saved.get("moonlight", self.moonlight) if saved.get("moonlight") in MOONLIGHT_OPTIONS else self.moonlight
         self.moonlight_manual_override = self._restore_moonlight_override(saved)
+        self.fluval_moonlight_enabled = bool(saved.get("fluval_moonlight_enabled", True))
         # Every HA restart returns to the requested planted-tank baseline.
         # Runtime profile/mode changes remain available until the next reboot.
         self.profile = "Freshwater Planted"
@@ -393,6 +401,7 @@ class TankController:
             "world": self.world, "scene": self.scene, "weather": self.weather,
             "moonlight": self.moonlight,
             "moonlight_manual_override": self.moonlight_manual_override,
+            "fluval_moonlight_enabled": self.fluval_moonlight_enabled,
             "random_storms": self.random_storms, "transition_minutes": self.transition_minutes,
             "dawn_ramp_minutes": self.dawn_ramp_minutes,
             "sunrise_to_midday_minutes": self.sunrise_to_midday_minutes,
@@ -457,7 +466,7 @@ class TankController:
                 if not isinstance(value, str) or value not in choices[key]:
                     raise ValueError(f"Invalid value for {key}")
                 staged[key] = value
-            elif key in ("schedule_enabled", "random_storms", "moonlight_manual_override"):
+            elif key in ("schedule_enabled", "random_storms", "moonlight_manual_override", "fluval_moonlight_enabled"):
                 if not isinstance(value, bool):
                     raise ValueError(f"{key} must be true or false")
                 staged[key] = value
@@ -514,6 +523,7 @@ class TankController:
             "scene": self.scene, "world": self.world, "weather": self.weather,
             "photoperiod": self.photoperiod, "moonlight": self.moonlight,
             "moonlight_manual_override": self.moonlight_manual_override,
+            "fluval_moonlight_enabled": self.fluval_moonlight_enabled,
             "profile": self.profile, "schedule_enabled": self.schedule_enabled,
             "transition_minutes": self.transition_minutes,
             "dawn_ramp_minutes": self.dawn_ramp_minutes,
@@ -897,15 +907,54 @@ class TankController:
             return cutoff <= current < dawn_start.time()
         return current >= cutoff or current < dawn_start.time()
 
+    def _fluval_moonlight_levels(self, moonlight=None):
+        """Fluval W/R/G/B percentages for a moonlight scene; white always 0.
+
+        Derived from the same MOONLIGHT_RGB / MOONLIGHT_INTENSITY that drive
+        Glowrium and ColorCast, so the Fluval stays in sync with the selected
+        (or manually held) moonlight. Blue/purple-leaning: blue is never
+        below red or green, green is damped, and the blue channel caps at
+        8% (Supermoon); an ordinary look is 2-3% blue. New Moon / Abyssal
+        Night stay essentially dark, and Off is true zero.
+        """
+        name = self.moonlight if moonlight is None else moonlight
+        if (not self.fluval_moonlight_enabled or name == "Off"
+                or self.profile in FLUVAL_MOONLIGHT_EXCLUDED_PROFILES):
+            return (0, 0, 0, 0)
+        rgb = MOONLIGHT_RGB.get(name)
+        if not rgb:
+            return (0, 0, 0, 0)
+        red, green, blue = rgb
+        intensity = MOONLIGHT_INTENSITY.get(name, 0.10)
+        strength = FLUVAL_MOONLIGHT_STRENGTH * intensity
+        blue_level = round(strength * (0.45 + 0.55 * blue / 255))
+        if intensity >= 0.04:
+            blue_level = max(1, blue_level)
+        red_level = min(blue_level, round(strength * red / 255 * 0.85))
+        green_level = min(blue_level, round(strength * green / 255 * 0.55))
+        # White channel is explicitly 0 in every moonlight scene.
+        return (0, red_level, green_level, blue_level)
+
+    async def async_set_fluval_moonlight(self, enabled):
+        """Fluval Moonlight switch: persisted manual choice, sticks at night."""
+        self.fluval_moonlight_enabled = bool(enabled)
+        self._last_channel_values = None
+        self._record_event(
+            "Fluval moonlight on (RGB only, white 0%)" if enabled
+            else "Fluval moonlight off (Glowrium + ColorCast only)")
+        await self._save()
+        await self.async_update(force=True)
+
     def _scheduled_levels(self, now, sunrise, sunset):
         """Interpolate fixture levels through the full cinematic six-phase cycle."""
         profile = LIGHTING_PROFILES[self.profile]
-        dawn, day, dusk_base, moon = profile["sunrise"], profile["midday"], profile["sunset"], profile["moon"]
-        # Fluval is a daytime/sunset fixture, not a moonlight fixture. Its
-        # sunset curve ends at true zero; moonlight is supplied by Glowrium
-        # and ColorCast. Keeping Fluval's moon tuple non-zero caused residual
-        # green output during Early/Late Night.
-        moon = (0, 0, 0, 0)
+        dawn, day, dusk_base = profile["sunrise"], profile["midday"], profile["sunset"]
+        # Fluval joins the selected moonlight scene on RGB only: white is
+        # always 0% at night, blue/purple-leaning and low (see
+        # _fluval_moonlight_levels). The sunset curve blends into these
+        # levels, Early Night holds them, Late Night fades them to the
+        # blackout cutoff, and blackout is true zero on every channel.
+        moon = self._fluval_moonlight_levels()
         sunset_levels = (max(0, round(dusk_base[0] * .30)), min(100, round(dusk_base[1] * 1.65)),
                          max(0, round(dusk_base[2] * .55)), max(0, round(dusk_base[3] * .20)))
         dawn_start = sunrise - timedelta(minutes=self.dawn_ramp_minutes)
@@ -937,23 +986,52 @@ class TankController:
             return moon
         return blend(moon, (0,0,0,0), progress(blackout_fade_start, blackout_cutoff))
 
-    async def _apply_profile_channels(self, values):
+    async def _apply_profile_channels(self, values, exact=False):
         # Never write RGBW channels while a native Fluval effect is active.
         if self.active_effect != "Off":
             return
-        world_factors = WORLD_LIGHTING.get(self.world, WORLD_LIGHTING["Caribbean Lagoon"])["fluval"]
-        scale = (self.global_intensity / 100.0) * MOOD_INTENSITY.get(self.mood, 1.0) * DIRECTOR_INTENSITY.get(self.director, 1.0)
-        values = tuple(max(0, min(100, round(value * factor * scale))) for value, factor in zip(values, world_factors))
+        if exact:
+            # Moonlight/blackout levels are already final percentages. World,
+            # mood and director scaling must not raise them or tint them, and
+            # the white channel stays exactly 0.
+            values = tuple(max(0, min(100, round(value))) for value in values)
+            assert values[0] == 0, "Fluval white channel must be 0 at night"
+        else:
+            world_factors = WORLD_LIGHTING.get(self.world, WORLD_LIGHTING["Caribbean Lagoon"])["fluval"]
+            scale = (self.global_intensity / 100.0) * MOOD_INTENSITY.get(self.mood, 1.0) * DIRECTOR_INTENSITY.get(self.director, 1.0)
+            values = tuple(max(0, min(100, round(value * factor * scale))) for value, factor in zip(values, world_factors))
         if self._last_channel_values is not None:
-            # Avoid needless BLE writes for tiny rounding changes, but never
-            # suppress an explicit transition to zero (notably green 1 -> 0).
-            close_enough = all(abs(a-b) < 2 for a,b in zip(values, self._last_channel_values))
-            zeroing_channel = any(target == 0 and previous != 0 for target, previous in zip(values, self._last_channel_values))
-            if close_enough and not zeroing_channel:
-                return
+            if values == self._last_channel_values:
+                # Commanded is not confirmed: after a restart the first pass
+                # can run before the Fluval entities publish, and a channel
+                # write while the fixture is off may not take. Only skip the
+                # BLE writes when the reported channels actually match.
+                reported = []
+                for channel in ("white", "red", "green", "blue"):
+                    state = self.hass.states.get(f"number.aquarium_fluval_{channel}")
+                    try:
+                        reported.append(float(state.state) if state is not None and getattr(state, "state", None) is not None else None)
+                    except (TypeError, ValueError, AttributeError):
+                        reported.append(None)
+                if all(r is not None and r == v for r, v in zip(reported, values)):
+                    return
+            if not exact:
+                # Avoid needless BLE writes for tiny rounding changes, but never
+                # suppress an explicit transition to zero (notably green 1 -> 0).
+                # Exact moonlight writes always go through so a 1% scene change
+                # still syncs the Fluval with Glowrium/ColorCast.
+                close_enough = all(abs(a-b) < 2 for a,b in zip(values, self._last_channel_values))
+                zeroing_channel = any(target == 0 and previous != 0 for target, previous in zip(values, self._last_channel_values))
+                if close_enough and not zeroing_channel:
+                    return
         for channel, value in zip(("white", "red", "green", "blue"), values):
             entity_id = f"number.aquarium_fluval_{channel}"
-            if self._entity_exists(entity_id):
+            if not self._entity_exists(entity_id):
+                # Not published yet (startup): do not cache as commanded,
+                # retry on the next tick.
+                self._last_channel_values = None
+                return
+            if True:
                 try:
                     await self.hass.services.async_call("number", "set_value", {
                         "entity_id": entity_id, "value": value,
@@ -1750,7 +1828,11 @@ class TankController:
             else:
                 await self._glowrium_day_output(now, sunrise, sunset)
             if self.schedule_enabled:
-                await self._apply_profile_channels(self._scheduled_levels(now, sunrise, sunset))
+                # Early/Late Night and Blackout use exact moonlight levels
+                # (white 0%); daytime/sunset blends keep world scaling.
+                await self._apply_profile_channels(
+                    self._scheduled_levels(now, sunrise, sunset),
+                    exact=self.phase in ("Early Night", "Late Night", "Blackout"))
             self._pending_world_apply = False
             self._last_output = signature
         await self._monitor_fixture_health()
@@ -1830,6 +1912,8 @@ class TankController:
             "sunrise_offset": self.sunrise_offset, "sunset_offset": self.sunset_offset,
             "moon_off_time": self.moon_off_time.isoformat(timespec="minutes"),
             "control_mode": "Automatic" if self.schedule_enabled else "Manual",
+            "fluval_moonlight_enabled": self.fluval_moonlight_enabled,
+            "fluval_moonlight_levels": list(self._fluval_moonlight_levels()),
             "moonlight_active": self.schedule_enabled and self.phase in ("Early Night", "Late Night") and not self._in_blackout(dt_util.now(), *self._sun_times(dt_util.now())) and self.moonlight != "Off",
             "storm_active": self.storm_until is not None and dt_util.now() < self.storm_until,
             "random_storms": self.random_storms,

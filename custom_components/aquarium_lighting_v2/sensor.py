@@ -95,7 +95,13 @@ class TankStatusSensor(SensorEntity):
             except (TypeError, ValueError):
                 fluval_reported[channel] = None
         fluval_night_phase = c.schedule_enabled and c.phase in ("Early Night", "Late Night", "Blackout")
-        fluval_expected_off = bool(fluval_night_phase and c.active_effect == "Off")
+        fluval_moon_target = c._fluval_moonlight_levels()
+        # Fluval is expected dark only in blackout, when moonlight is Off,
+        # or when the Fluval Moonlight switch is off. Otherwise it joins
+        # moonlight on RGB with the white channel at 0%.
+        fluval_expected_off = bool(fluval_night_phase and c.active_effect == "Off" and (
+            c.phase == "Blackout" or c.moonlight == "Off"
+            or not c.fluval_moonlight_enabled or fluval_moon_target == (0, 0, 0, 0)))
         fluval_confirmed_off = all(value is not None and value <= 0 for value in fluval_reported.values())
         fluval_diagnostics = {
             "entity_id": c.cfg.get("fluval_master", "light.aquarium_fluval_light"),
@@ -105,7 +111,13 @@ class TankStatusSensor(SensorEntity):
             "commanded_channels": dict(zip(("white", "red", "green", "blue"), c._last_channel_values)) if c._last_channel_values is not None else None,
             "confirmed_off": fluval_confirmed_off if fluval_expected_off else None,
             "native_effect_write_protection": c.active_effect != "Off",
-            "moonlight_fixture_role": "Glowrium + ColorCast; Fluval fades to off",
+            "moonlight_fixture_role": "Glowrium + ColorCast + Fluval RGB (white 0%)",
+            "fluval_moonlight": {
+                "enabled": c.fluval_moonlight_enabled,
+                "moonlight": c.moonlight,
+                "target_channels": dict(zip(("white", "red", "green", "blue"), fluval_moon_target)),
+                "white_channel_percent": 0,
+            },
         }
         return {
             "settings_backup_schema": 1,

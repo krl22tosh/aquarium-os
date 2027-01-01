@@ -1,4 +1,4 @@
-title: Aquarium OS 3.3.22
+title: Aquarium OS 3.3.23
 views:
 - title: Aquarium OS Overview
   path: aquarium-overview
@@ -231,6 +231,22 @@ views:
       - number.aquarium_fluval_red
       - number.aquarium_fluval_green
       - number.aquarium_fluval_blue
+    - type: entities
+      title: Fluval Moonlight — RGB only (white 0%)
+      show_header_toggle: false
+      entities:
+      - entity: switch.living_room_tank_lighting_fluval_moonlight
+        name: Fluval joins moonlight (RGB only)
+      - entity: select.tank_moonlight
+        name: Moonlight scene (syncs Fluval + Glowrium + ColorCast)
+      - entity: number.aquarium_fluval_white
+        name: Fluval White — always 0% at night
+      - entity: number.aquarium_fluval_red
+        name: Fluval Red (moonlight)
+      - entity: number.aquarium_fluval_green
+        name: Fluval Green (moonlight)
+      - entity: number.aquarium_fluval_blue
+        name: Fluval Blue (moonlight)
     - type: entities
       title: ColorCast Accent
       show_header_toggle: false
@@ -473,7 +489,7 @@ views:
       entities:
       - select.tank_weather
       - select.tank_moonlight
-      - switch.tank_moonlight_follows_weather
+      - switch.living_room_tank_lighting_moonlight_follows_weather
       - switch.tank_lighting_tank_random_storms
       - button.tank_storm_now
     - type: markdown
@@ -801,10 +817,27 @@ views:
       - number.aquarium_fluval_red
       - number.aquarium_fluval_green
       - number.aquarium_fluval_blue
+    - type: entities
+      title: Fluval Moonlight — RGB only (white 0%)
+      show_header_toggle: false
+      entities:
+      - entity: switch.living_room_tank_lighting_fluval_moonlight
+        name: Fluval joins moonlight (RGB only)
+      - entity: select.tank_moonlight
+        name: Moonlight scene (syncs Fluval + Glowrium + ColorCast)
+      - entity: number.aquarium_fluval_white
+        name: Fluval White — always 0% at night
+      - entity: number.aquarium_fluval_red
+        name: Fluval Red (moonlight)
+      - entity: number.aquarium_fluval_green
+        name: Fluval Green (moonlight)
+      - entity: number.aquarium_fluval_blue
+        name: Fluval Blue (moonlight)
     - type: markdown
       title: Fluval Safety
       content: Native Fluval effects are effect-only. Do not write RGB channels while a native effect is active. Channel values
-        use the integration-supported 0–100 scale.
+        use the integration-supported 0–100 scale. At night the Fluval joins the selected moonlight on RGB only at low
+        blue/purple levels; the white channel is always 0% in moonlight, and blackout / Moonlight Off is true zero.
   - type: grid
     cards:
     - type: heading
